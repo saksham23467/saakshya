@@ -129,6 +129,15 @@ def submit_working(run: dict[str, Any], *, actor: str, role: str, actor_type: st
     rechain(run)
 
 
+def http_may_decide(run: dict[str, Any], viewer_sub: str) -> None:
+    """A browser decision has to be a different person from the one who submitted."""
+    maker = (run.get("review") or {}).get("maker") or {}
+    if not isinstance(maker, dict) or maker.get("actor_type") == "scripted_demo" or not maker.get("sub"):
+        raise ReviewError("Submit the draft before a different person decides.")
+    if maker.get("sub") == viewer_sub:
+        raise ReviewError("The person who submitted the working cannot approve or reject it.")
+
+
 def decide(
     run: dict[str, Any],
     *,
@@ -137,6 +146,7 @@ def decide(
     role: str,
     reason: str,
     actor_type: str = "person",
+    actor_sub: str | None = None,
 ) -> None:
     if role != "checker":
         raise ReviewError("Approval sits with a non-DCM checker. The maker cannot approve.")
@@ -145,8 +155,13 @@ def decide(
     actor = actor.strip()
     if not actor or not reason or not reason.strip():
         raise ReviewError("The checker’s name and a reason are required.")
-    maker = (run["review"].get("maker") or {}).get("name") or ""
-    if maker and actor.lower() == maker.strip().lower():
+    maker_row = run["review"].get("maker") or {}
+    maker = maker_row.get("name") or ""
+    maker_sub = maker_row.get("sub") or ""
+    if actor_sub and maker_sub:
+        if actor_sub == maker_sub:
+            raise ReviewError("The maker cannot approve or reject their own working.")
+    elif maker and actor.lower() == maker.strip().lower():
         raise ReviewError("The maker cannot approve or reject their own working.")
     blocks = hard_blocks(run)
     run["review"]["hard_blocks"] = blocks

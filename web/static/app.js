@@ -5,6 +5,7 @@ const state = {
   role: "dcm",
   tab: "register",
   run: null,
+  viewer: null,
   error: "",
   citation: null,
   page: null,
@@ -45,6 +46,20 @@ function qs() {
   return `variant=${encodeURIComponent(state.variant)}&role=${encodeURIComponent(state.role)}`;
 }
 
+async function loadViewer() {
+  try {
+    state.viewer = await api("/api/me");
+  } catch (error) {
+    state.viewer = null;
+  }
+}
+
+function viewerLine() {
+  if (!state.viewer) return "Sign in is required to change a working. Reading the sample does not need it.";
+  const simulated = state.viewer.simulated ? " Simulated on this computer." : "";
+  return `Changes are recorded as ${state.viewer.name}.${simulated}`;
+}
+
 async function loadIpos() {
   const data = await api("/api/ipos");
   state.ipos = data.ipos;
@@ -66,6 +81,8 @@ async function loadRun() {
 }
 
 function render() {
+  const viewer = document.getElementById("viewer");
+  if (viewer) viewer.textContent = viewerLine();
   document.getElementById("role").value = state.role;
   document.getElementById("variant").value = state.variant;
   document.getElementById("error").innerHTML = state.error ? `<div class="error">${esc(state.error)}</div>` : "";
@@ -136,7 +153,6 @@ function viewRegister(run) {
     <table><thead><tr><th>Document</th><th>SHA-256</th><th>Pages</th><th>Class</th><th>Read</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="actions">
       <button id="rebuild">Rebuild unresolved draft</button>
-      <button id="rebuild-scripted">Rebuild scripted review</button>
       <label class="field">Upload a PDF<input id="upload" type="file" accept="application/pdf,.pdf" /></label>
     </div>`;
 }
@@ -200,9 +216,9 @@ function viewConflict(run) {
       <p>Rs ${esc(item.value_cr)} Cr</p>
       <p class="note">${esc(item.source)}</p>
     </article>`).join("");
-  const form = conflict.open ? `
+  const form = conflict.open && state.variant === "draft" ? `
     <form id="resolve">
-      <label class="field">Maker name<input name="actor" type="text" value="A. Mehta" /></label>
+      <p class="note">${esc(viewerLine())} The basis is recorded under that person, not under a name typed here.</p>
       <label class="field">Basis
         <select name="choice">
           <option value="gross_at_cap">Gross at cap</option>
@@ -259,15 +275,15 @@ function viewReview(run) {
     <p>Decision ${pill(review.decision)}. Hard blocks: ${esc((review.hard_blocks || []).join("; ") || "none")}.</p>
     <p>Maker: ${esc(maker.name || "—")} (${esc(maker.actor_type || "—")}). ${esc(maker.reason || "")}</p>
     <p>Checker: ${esc(checker.name || "—")} (${esc(checker.actor_type || "—")}). ${esc(checker.reason || "")}</p>
-    <p class="note">A scripted_demo actor is a recorded walkthrough, not a human committee. The maker cannot approve. A policy fail cannot be flipped to a pass.</p>
-    <form id="decide">
-      <label class="field">Checker name<input name="actor" type="text" value="R. Iyer" /></label>
+    <p class="note">A scripted_demo actor is a recorded walkthrough, not a human committee. The person who submitted cannot approve. A policy fail cannot be flipped to a pass.</p>
+    ${state.variant === "draft" ? `<form id="decide">
+      <p class="note">${esc(viewerLine())}</p>
       <label class="field">Reason<input name="reason" type="text" value="Conflict is recorded. Manual items stay open." /></label>
       <div class="actions">
         <button class="primary" name="decision" value="approve" type="submit">Approve</button>
         <button name="decision" value="reject" type="submit">Reject</button>
       </div>
-    </form>
+    </form>` : `<p class="note">The reviewed pack stays as the offline demo recorded it.</p>`}
     <h3>Audit tail</h3>
     <table><thead><tr><th>#</th><th>Actor</th><th>Type</th><th>Action</th><th>Reason</th></tr></thead><tbody>${events}</tbody></table>`;
 }
@@ -283,15 +299,14 @@ function viewOutputs(run) {
 
 function bind() {
   const rebuildDraft = document.getElementById("rebuild");
-  if (rebuildDraft) rebuildDraft.onclick = () => rebuild(0);
-  const rebuildScripted = document.getElementById("rebuild-scripted");
-  if (rebuildScripted) rebuildScripted.onclick = () => rebuild(1);
+  if (rebuildDraft) rebuildDraft.onclick = () => rebuild();
   const upload = document.getElementById("upload");
   if (upload) upload.onchange = async () => {
     const body = new FormData();
     body.append("file", upload.files[0]);
     try {
-      state.run = await api(`/api/runs/${state.ipo}/upload?${qs()}`, { method: "POST", body });
+      state.run = await api(`/api/runs/${state.ipo}/upload?variant=draft&role=${encodeURIComponent(state.role)}`, { method: "POST", body });
+      state.variant = "draft";
       state.error = "";
     } catch (error) {
       state.error = error.message;
@@ -311,11 +326,12 @@ function bind() {
     event.preventDefault();
     const data = new FormData(resolveForm);
     try {
-      state.run = await api(`/api/runs/${state.ipo}/resolve?variant=${state.variant}&role=${state.role}`, {
+      state.run = await api(`/api/runs/${state.ipo}/resolve?variant=draft&role=${encodeURIComponent(state.role)}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ choice: data.get("choice"), actor: data.get("actor"), reason: data.get("reason") }),
+        body: JSON.stringify({ choice: data.get("choice"), reason: data.get("reason") }),
       });
+      state.variant = "draft";
       state.error = "";
     } catch (error) {
       state.error = error.message;
@@ -328,12 +344,12 @@ function bind() {
     const data = new FormData(decideForm);
     const decision = event.submitter ? event.submitter.value : "approve";
     try {
-      state.run = await api(`/api/runs/${state.ipo}/decide?variant=${state.variant}&role=checker`, {
+      state.run = await api(`/api/runs/${state.ipo}/decide?variant=draft&role=checker`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ decision, actor: data.get("actor"), reason: data.get("reason") }),
+        body: JSON.stringify({ decision, reason: data.get("reason") }),
       });
-      state.role = "checker";
+      state.variant = "draft";
       state.error = "";
     } catch (error) {
       state.error = error.message;
@@ -370,12 +386,12 @@ async function askBid(value) {
   render();
 }
 
-async function rebuild(scripted) {
+async function rebuild() {
   state.error = "Running the pipeline. The first cold parse takes longer.";
   render();
   try {
-    await api(`/api/runs/${state.ipo}/rebuild?scripted=${scripted}`, { method: "POST" });
-    state.variant = scripted ? "reviewed" : "draft";
+    await api(`/api/runs/${state.ipo}/rebuild`, { method: "POST" });
+    state.variant = "draft";
     await loadIpos();
     await loadRun();
   } catch (error) {
@@ -387,7 +403,7 @@ async function rebuild(scripted) {
 document.getElementById("role").onchange = (event) => { state.role = event.target.value; loadRun(); };
 document.getElementById("variant").onchange = (event) => { state.variant = event.target.value; loadRun(); };
 
-loadIpos().then(loadRun).catch((error) => {
+loadViewer().then(loadIpos).then(loadRun).catch((error) => {
   state.error = error.message;
   render();
 });

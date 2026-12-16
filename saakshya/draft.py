@@ -62,9 +62,9 @@ def _inputs(run: dict[str, Any]) -> dict[str, Any]:
 
 
 def _write_header(ws, title: str, subtitle: str) -> None:
-    ws["A1"] = title
+    ws["A1"] = csv_cell(title)
     ws["A1"].font = Font(name="Times New Roman", size=16, bold=True, color=INK)
-    ws["A2"] = subtitle
+    ws["A2"] = csv_cell(subtitle)
     ws["A2"].font = Font(name="Times New Roman", size=9, italic=True, color="6B6258")
     ws.merge_cells("A1:E1")
     ws.merge_cells("A2:E2")
@@ -93,15 +93,25 @@ def _widths(ws, widths: list[int]) -> None:
         ws.column_dimensions[get_column_letter(index)].width = width
 
 
+def csv_cell(value: Any) -> str:
+    """Keep a text cell from being read as a formula when the CSV is opened in a spreadsheet."""
+    text = "" if value is None else str(value)
+    if text[:1] in {"=", "+", "-", "@", "\t", "\r"}:
+        return "'" + text
+    return text
+
+
 def _cell(ws, ref: str, value, source: str | None = None, formula: bool = False) -> None:
     cell = ws[ref]
+    if not formula:
+        value = csv_cell(value) if isinstance(value, str) else value
     cell.value = value
     cell.font = Font(name="Times New Roman", size=11, color=INK)
     cell.alignment = Alignment(wrap_text=True, vertical="center")
     cell.border = THIN
     if isinstance(value, (int, float)):
         cell.number_format = "#,##0.00" if isinstance(value, float) else "#,##0"
-    if formula or (isinstance(value, str) and value.startswith("=")):
+    if formula:
         cell.font = Font(name="Times New Roman", size=11, color="1F6B45", bold=True)
     if source:
         cell.comment = Comment(source[:500], "Saakshya")
@@ -566,7 +576,7 @@ def write_audit_files(run: dict[str, Any], json_path: Path, csv_path: Path) -> N
         )
         writer.writeheader()
         for event in events:
-            writer.writerow({key: event.get(key, "") for key in writer.fieldnames})
+            writer.writerow({key: csv_cell(event.get(key, "")) for key in writer.fieldnames})
 
 
 def write_pack(run: dict[str, Any], directory: Path, role: str) -> None:
@@ -607,6 +617,15 @@ def write_pack(run: dict[str, Any], directory: Path, role: str) -> None:
         encoding="utf-8",
     )
     write_audit_files(run, directory / OUTPUTS["audit_json"], directory / OUTPUTS["audit_csv"])
+
+
+def write_audit_snapshot(run: dict[str, Any], directory: Path) -> None:
+    """Refresh the audit files after a small change, without rebuilding the working or the note."""
+    save_run(run, directory)
+    write_audit_files(run, directory / OUTPUTS["audit_json"], directory / OUTPUTS["audit_csv"])
+    for role_dir in (directory / "public", directory / "checker"):
+        if role_dir.is_dir():
+            write_audit_files(run, role_dir / OUTPUTS["audit_json"], role_dir / OUTPUTS["audit_csv"])
 
 
 def save_run(run: dict[str, Any], directory: Path) -> None:

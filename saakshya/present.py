@@ -67,6 +67,11 @@ def mask_run(run: dict[str, Any], role: str) -> dict[str, Any]:
             if not visible(str(line.get("level") or "PUBLIC"), role):
                 line["text"] = "••"
                 line["cite"] = None
+    review = data.get("review") or {}
+    for seat in ("maker", "checker"):
+        person = review.get(seat)
+        if isinstance(person, dict):
+            person.pop("sub", None)
     data["role"] = role
     data["masking_note"] = (
         "The role switch hides restricted fields. It is not bank authentication. "

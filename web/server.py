@@ -6,17 +6,19 @@ import hashlib
 import re
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from saakshya.draft import OUTPUTS as FILES
-from saakshya.draft import publish
+from saakshya.draft import publish, write_audit_snapshot
 from saakshya.ingest import load_document_pages
 from saakshya.pipeline import OUTPUTS, ROOT, live_what_if, load_ipo, run
 from saakshya.present import mask_run, mask_scenario
-from saakshya.review import ReviewError, decide, resolve_conflict, submit_working
+from saakshya.review import ReviewError, decide, http_may_decide, resolve_conflict, submit_working
+from saakshya.uploads import MAX_UPLOADS, read_capped, safe_pdf_label, upload_count
+from web.who import public_viewer, require_viewer, viewer_actor_type, viewer_label
 
 STATIC = Path(__file__).resolve().parent / "static"
 UPLOADS = OUTPUTS / "uploads"
@@ -26,23 +28,34 @@ app = FastAPI(title="Saakshya", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
+@app.middleware("http")
+async def private_api(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api"):
+        response.headers["cache-control"] = "private, no-store"
+    return response
+
+
+def _viewer(request: Request) -> dict:
+    return require_viewer(request.headers)
+
+
+def _draft_only(variant: str) -> None:
+    if variant != "draft":
+        raise HTTPException(403, "The reviewed pack is a recorded demo. Changes go on the draft.")
+
+
 class BidBody(BaseModel):
     bid_cr: str = Field(min_length=1, max_length=20)
 
 
 class ResolveBody(BaseModel):
     choice: str
-    actor: str = Field(min_length=1, max_length=80)
     reason: str = Field(min_length=1, max_length=1000)
-
-
-class ActorBody(BaseModel):
-    actor: str = Field(min_length=1, max_length=80)
 
 
 class DecideBody(BaseModel):
     decision: str
-    actor: str = Field(min_length=1, max_length=80)
     reason: str = Field(min_length=1, max_length=1000)
 
 
@@ -91,6 +104,11 @@ def index() -> FileResponse:
     return FileResponse(STATIC / "index.html")
 
 
+@app.get("/api/me")
+def me(request: Request) -> dict:
+    return public_viewer(_viewer(request))
+
+
 @app.get("/api/ipos")
 def ipos() -> dict:
     found = []
@@ -116,12 +134,11 @@ def get_run(ipo_id: str, variant: str = "reviewed", role: str = "dcm") -> dict:
 
 
 @app.post("/api/runs/{ipo_id}/rebuild")
-def rebuild(ipo_id: str, scripted: int = 0) -> dict:
+def rebuild(ipo_id: str, request: Request) -> dict:
     _check_id(ipo_id)
-    scripted_flag = bool(scripted)
-    variant = "reviewed" if scripted_flag else "draft"
-    run_doc = run(ipo_id, scripted=scripted_flag, directory=_dir(ipo_id, variant))
-    return {"ok": True, "variant": variant, "machine_seconds": run_doc["machine_seconds"], "decision": run_doc["review"]["decision"]}
+    _viewer(request)
+    run_doc = run(ipo_id, scripted=False, directory=_dir(ipo_id, "draft"))
+    return {"ok": True, "variant": "draft", "machine_seconds": run_doc["machine_seconds"], "decision": run_doc["review"]["decision"]}
 
 
 @app.post("/api/runs/{ipo_id}/what-if")
@@ -135,11 +152,21 @@ def what_if(ipo_id: str, body: BidBody, variant: str = "reviewed", role: str = "
 
 
 @app.post("/api/runs/{ipo_id}/resolve")
-def resolve(ipo_id: str, body: ResolveBody, variant: str = "draft", role: str = Query("dcm")) -> dict:
+def resolve(ipo_id: str, body: ResolveBody, request: Request, variant: str = "draft", role: str = Query("dcm")) -> dict:
     _check_id(ipo_id)
+    _draft_only(variant)
+    viewer = _viewer(request)
     run_doc = _load(ipo_id, variant)
     try:
-        resolve_conflict(run_doc, choice=body.choice, actor=body.actor, role=role, reason=body.reason, actor_type="person")
+        resolve_conflict(
+            run_doc,
+            choice=body.choice,
+            actor=viewer_label(viewer),
+            role="dcm",
+            reason=body.reason,
+            actor_type=viewer_actor_type(viewer),
+        )
+        run_doc["review"]["maker"]["sub"] = viewer["sub"]
     except ReviewError as exc:
         raise HTTPException(403, str(exc)) from exc
     _save(run_doc, ipo_id, variant)
@@ -147,11 +174,17 @@ def resolve(ipo_id: str, body: ResolveBody, variant: str = "draft", role: str = 
 
 
 @app.post("/api/runs/{ipo_id}/submit")
-def submit(ipo_id: str, body: ActorBody, variant: str = "draft", role: str = "dcm") -> dict:
+def submit(ipo_id: str, request: Request, variant: str = "draft", role: str = "dcm") -> dict:
     _check_id(ipo_id)
+    _draft_only(variant)
+    viewer = _viewer(request)
     run_doc = _load(ipo_id, variant)
+    maker = (run_doc.get("review") or {}).get("maker") or {}
+    if maker.get("sub") != viewer["sub"]:
+        raise HTTPException(403, "Only the person who recorded the offer-size choice can submit it.")
     try:
-        submit_working(run_doc, actor=body.actor, role=role, actor_type="person")
+        submit_working(run_doc, actor=viewer_label(viewer), role="dcm", actor_type=viewer_actor_type(viewer))
+        run_doc["review"]["maker"]["sub"] = viewer["sub"]
     except ReviewError as exc:
         raise HTTPException(403, str(exc)) from exc
     _save(run_doc, ipo_id, variant)
@@ -159,11 +192,23 @@ def submit(ipo_id: str, body: ActorBody, variant: str = "draft", role: str = "dc
 
 
 @app.post("/api/runs/{ipo_id}/decide")
-def decision(ipo_id: str, body: DecideBody, variant: str = "draft", role: str = "checker") -> dict:
+def decision(ipo_id: str, body: DecideBody, request: Request, variant: str = "draft", role: str = Query("checker")) -> dict:
     _check_id(ipo_id)
+    _draft_only(variant)
+    viewer = _viewer(request)
     run_doc = _load(ipo_id, variant)
     try:
-        decide(run_doc, decision=body.decision, actor=body.actor, role=role, reason=body.reason, actor_type="person")
+        http_may_decide(run_doc, viewer["sub"])
+        decide(
+            run_doc,
+            decision=body.decision,
+            actor=viewer_label(viewer),
+            role="checker",
+            reason=body.reason,
+            actor_type=viewer_actor_type(viewer),
+            actor_sub=viewer["sub"],
+        )
+        run_doc["review"]["checker"]["sub"] = viewer["sub"]
     except ReviewError as exc:
         raise HTTPException(403, str(exc)) from exc
     _save(run_doc, ipo_id, variant)
@@ -200,27 +245,34 @@ def download(ipo_id: str, name: str, role: str = "dcm", variant: str = "reviewed
 
 
 @app.post("/api/runs/{ipo_id}/upload")
-async def upload(ipo_id: str, file: UploadFile = File(...), variant: str = "reviewed", role: str = "dcm") -> dict:
+async def upload(ipo_id: str, request: Request, file: UploadFile = File(...), variant: str = "draft", role: str = "dcm") -> dict:
     _check_id(ipo_id)
-    filename = file.filename or "upload.pdf"
-    if not filename.lower().endswith(".pdf"):
+    _draft_only(variant)
+    viewer = _viewer(request)
+    label = safe_pdf_label(file.filename or "upload.pdf")
+    if not label.lower().endswith(".pdf"):
         raise HTTPException(400, "Upload a PDF")
-    data = await file.read()
-    if len(data) > 30_000_000:
-        raise HTTPException(413, "PDF is larger than 30 MB")
+    try:
+        data = await read_capped(file)
+    except ValueError as exc:
+        raise HTTPException(413, "PDF is larger than 30 MB") from exc
     if not data.startswith(b"%PDF"):
         raise HTTPException(400, "That file is not a PDF")
+    run_doc = _load(ipo_id, variant)
+    if upload_count(run_doc.get("documents") or []) >= MAX_UPLOADS:
+        raise HTTPException(400, "This draft already has the maximum of 8 uploaded PDFs.")
     digest = hashlib.sha256(data).hexdigest()
+    if any(item.get("sha256") == digest for item in run_doc.get("documents") or []):
+        return mask_run(run_doc, role)
     UPLOADS.mkdir(parents=True, exist_ok=True)
     target = UPLOADS / f"{digest}.pdf"
     target.write_bytes(data)
-    run_doc = _load(ipo_id, variant)
     from saakshya.review import now_iso, rechain
 
     run_doc["documents"].append(
         {
             "id": f"upload-{digest[:8]}",
-            "label": filename,
+            "label": label,
             "path": str(target.relative_to(ROOT)) if target.is_relative_to(ROOT) else str(target),
             "role": "upload",
             "confidentiality": "PUBLIC",
@@ -235,10 +287,10 @@ async def upload(ipo_id: str, file: UploadFile = File(...), variant: str = "revi
     run_doc["audit_raw"].append(
         {
             "at": now_iso(),
-            "actor": "reviewer",
-            "actor_type": "person",
+            "actor": viewer_label(viewer),
+            "actor_type": viewer_actor_type(viewer),
             "action": "register_upload",
-            "detail": f"Registered {filename}. Hashed only. Extraction is unchanged and the file is not sent to a model.",
+            "detail": f"Registered {label}. Hashed only. Extraction is unchanged and the file is not sent to a model.",
             "field": "",
             "before": "",
             "after": digest[:12],
@@ -246,5 +298,5 @@ async def upload(ipo_id: str, file: UploadFile = File(...), variant: str = "revi
         }
     )
     rechain(run_doc)
-    _save(run_doc, ipo_id, variant)
+    write_audit_snapshot(run_doc, _dir(ipo_id, variant))
     return mask_run(run_doc, role)

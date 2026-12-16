@@ -76,7 +76,7 @@ Reviewer UI, after the demo:
 .venv/bin/python -m saakshya serve
 ```
 
-Open `http://127.0.0.1:8765`. The role switch hides restricted fields. It is a demonstration of masking, not bank authentication.
+Open `http://127.0.0.1:8765`. The role switch hides restricted fields. It is a demonstration of masking, not bank authentication. A change to a draft is recorded as the signed-in viewer. The person who submitted a draft cannot approve it. The reviewed pack shown after `saakshya demo` stays as that offline run recorded it. On this computer, with no publish identity configured, the viewer is a simulated local name.
 
 The first run parses the PDFs and OCRs the policy scan, and that time is included in the machine-time figure when the cache is empty. Later runs reuse `data/cache/` (gitignored).
 
