@@ -1,0 +1,16 @@
+watermark: "SYNTHETIC — not a live AU treasury book"
+confidentiality: RESTRICTED
+as_of: "2026-12-16T12:00:00+05:30"
+retrieved_at: "2026-12-16T09:00:00+05:30"
+order_style: book
+industry: Specialty chemicals
+industry_used_cr: "12"
+industry_limit_cr: "50"
+issuer_used_cr: "0"
+issuer_limit_cr: "10"
+annual_used_cr: "120"
+annual_limit_cr: "400"
+cme_used_cr: "800"
+cme_limit_cr: "2000"
+net_worth_cr: "5000"
+unused_snapshots: []
