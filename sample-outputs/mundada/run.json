@@ -1,0 +1,1894 @@
+{
+  "anchor": {
+    "kind": "none",
+    "live_feed": false,
+    "note": "DRHP stage. No anchor allotment exists yet. Anchor quality is N/A, not a blank section.",
+    "path": "/agent/repos/tmp-335e82c0e5725010/data/snapshots/mundada_anchor.yaml",
+    "present": false,
+    "present_override": false,
+    "provider": "static_snapshot"
+  },
+  "as_of": "2026-12-16T12:00:00+05:30",
+  "audit": [
+    {
+      "action": "register",
+      "actor": "system",
+      "actor_type": "system",
+      "after": "",
+      "at": "2026-12-16T18:45:01+00:00",
+      "before": "",
+      "detail": "Documents hashed. drhp, policy_text, policy_scan",
+      "field": "",
+      "hash": "9ac4546c20f9d511352920f70e090067571605529f6b5a9b3630a0ed86d42fae",
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "",
+      "seq": 1
+    },
+    {
+      "action": "parse",
+      "actor": "system",
+      "actor_type": "system",
+      "after": "",
+      "at": "2026-12-16T18:45:15+00:00",
+      "before": "",
+      "detail": "Pages read. Policy scan OCR confirmed=True. Text policy contains the 2,000 floor=True.",
+      "field": "",
+      "hash": "02784abb7ccc92798add96e4246200cc71a26a650cb66520b7db364a06560042",
+      "prev_hash": "9ac4546c20f9d511352920f70e090067571605529f6b5a9b3630a0ed86d42fae",
+      "reason": "",
+      "seq": 2
+    },
+    {
+      "action": "extract",
+      "actor": "system",
+      "actor_type": "system",
+      "after": "",
+      "at": "2026-12-16T18:45:15+00:00",
+      "before": "",
+      "detail": "Rule reader 11 fields. Second reader 11 (deterministic_second_reader).",
+      "field": "",
+      "hash": "3c0b76ffcf5177b9c6e246851024dcaeb0c45013f7ef08e98f8448a47a537d88",
+      "prev_hash": "02784abb7ccc92798add96e4246200cc71a26a650cb66520b7db364a06560042",
+      "reason": "",
+      "seq": 3
+    },
+    {
+      "action": "verify",
+      "actor": "system",
+      "actor_type": "system",
+      "after": "",
+      "at": "2026-12-16T18:45:15+00:00",
+      "before": "",
+      "detail": "11 of 11 fields passed all five gates.",
+      "field": "",
+      "hash": "5da12cab80e49dc10cab34eef85e30a6236906d2ede7d31584e094fc742c28ad",
+      "prev_hash": "3c0b76ffcf5177b9c6e246851024dcaeb0c45013f7ef08e98f8448a47a537d88",
+      "reason": "",
+      "seq": 4
+    },
+    {
+      "action": "reconcile",
+      "actor": "system",
+      "actor_type": "system",
+      "after": "",
+      "at": "2026-12-16T18:45:15+00:00",
+      "before": "",
+      "detail": "No offer-size conflict on this filing.",
+      "field": "",
+      "hash": "4d0061484d6e81d5115d848edea59727f15475e5823f42602de3fa23ed090046",
+      "prev_hash": "5da12cab80e49dc10cab34eef85e30a6236906d2ede7d31584e094fc742c28ad",
+      "reason": "",
+      "seq": 5
+    },
+    {
+      "action": "compute",
+      "actor": "system",
+      "actor_type": "system",
+      "after": "",
+      "at": "2026-12-16T18:45:15+00:00",
+      "before": "",
+      "detail": "Policy counted by status: manual=10, pass=2. Bid is unset.",
+      "field": "",
+      "hash": "8f5e88698eea65dcdac87473325b50e29297fbbf8aef956c27523abb52b7e2d5",
+      "prev_hash": "4d0061484d6e81d5115d848edea59727f15475e5823f42602de3fa23ed090046",
+      "reason": "",
+      "seq": 6
+    },
+    {
+      "action": "submit",
+      "actor": "A. Mehta",
+      "actor_type": "scripted_demo",
+      "after": "",
+      "at": "2026-12-16T18:45:15+00:00",
+      "before": "",
+      "detail": "Working submitted to a non-DCM checker. Manual items are not marked as passes.",
+      "field": "",
+      "hash": "0578953e39cf6616269fba45dd4ce8815544b1a8547bd2ed6297b7697b9bb2e7",
+      "prev_hash": "8f5e88698eea65dcdac87473325b50e29297fbbf8aef956c27523abb52b7e2d5",
+      "reason": "",
+      "seq": 7
+    },
+    {
+      "action": "approve",
+      "actor": "R. Iyer",
+      "actor_type": "scripted_demo",
+      "after": "",
+      "at": "2026-12-16T18:45:15+00:00",
+      "before": "",
+      "detail": "Policy fails cannot be flipped to a pass. This action does not change a test result.",
+      "field": "",
+      "hash": "ac546b2f7c2c733cfac06f0dad86c52e2203c6a9da3868eeafd747029052af84",
+      "prev_hash": "0578953e39cf6616269fba45dd4ce8815544b1a8547bd2ed6297b7697b9bb2e7",
+      "reason": "The offer-size choice is recorded and no booked policy test is a fail. Manual items, including the unset bid and any missing rating, stay open. They are not passes.",
+      "seq": 8
+    }
+  ],
+  "audit_raw": [
+    {
+      "action": "register",
+      "actor": "system",
+      "actor_type": "system",
+      "after": "",
+      "at": "2026-12-16T18:45:01+00:00",
+      "before": "",
+      "detail": "Documents hashed. drhp, policy_text, policy_scan",
+      "field": "",
+      "reason": ""
+    },
+    {
+      "action": "parse",
+      "actor": "system",
+      "actor_type": "system",
+      "after": "",
+      "at": "2026-12-16T18:45:15+00:00",
+      "before": "",
+      "detail": "Pages read. Policy scan OCR confirmed=True. Text policy contains the 2,000 floor=True.",
+      "field": "",
+      "reason": ""
+    },
+    {
+      "action": "extract",
+      "actor": "system",
+      "actor_type": "system",
+      "after": "",
+      "at": "2026-12-16T18:45:15+00:00",
+      "before": "",
+      "detail": "Rule reader 11 fields. Second reader 11 (deterministic_second_reader).",
+      "field": "",
+      "reason": ""
+    },
+    {
+      "action": "verify",
+      "actor": "system",
+      "actor_type": "system",
+      "after": "",
+      "at": "2026-12-16T18:45:15+00:00",
+      "before": "",
+      "detail": "11 of 11 fields passed all five gates.",
+      "field": "",
+      "reason": ""
+    },
+    {
+      "action": "reconcile",
+      "actor": "system",
+      "actor_type": "system",
+      "after": "",
+      "at": "2026-12-16T18:45:15+00:00",
+      "before": "",
+      "detail": "No offer-size conflict on this filing.",
+      "field": "",
+      "reason": ""
+    },
+    {
+      "action": "compute",
+      "actor": "system",
+      "actor_type": "system",
+      "after": "",
+      "at": "2026-12-16T18:45:15+00:00",
+      "before": "",
+      "detail": "Policy counted by status: manual=10, pass=2. Bid is unset.",
+      "field": "",
+      "reason": ""
+    },
+    {
+      "action": "submit",
+      "actor": "A. Mehta",
+      "actor_type": "scripted_demo",
+      "after": "",
+      "at": "2026-12-16T18:45:15+00:00",
+      "before": "",
+      "detail": "Working submitted to a non-DCM checker. Manual items are not marked as passes.",
+      "field": "",
+      "reason": ""
+    },
+    {
+      "action": "approve",
+      "actor": "R. Iyer",
+      "actor_type": "scripted_demo",
+      "after": "",
+      "at": "2026-12-16T18:45:15+00:00",
+      "before": "",
+      "detail": "Policy fails cannot be flipped to a pass. This action does not change a test result.",
+      "field": "",
+      "reason": "The offer-size choice is recorded and no booked policy test is a fail. Manual items, including the unset bid and any missing rating, stay open. They are not passes."
+    }
+  ],
+  "book": {
+    "annual_limit_cr": "400",
+    "annual_used_cr": "120",
+    "cme_limit_cr": "2000",
+    "cme_used_cr": "800",
+    "holding_limit_pct": "1",
+    "industry": "Specialty chemicals",
+    "industry_limit_cr": "50",
+    "industry_used_cr": "12",
+    "issuer_limit_cr": "10",
+    "issuer_used_cr": "0",
+    "market_cap_cr": null,
+    "market_cap_verified": false,
+    "price_inr": null,
+    "stop_loss_pct": "5",
+    "watermark": "SYNTHETIC — not a live AU treasury book"
+  },
+  "calculated": [],
+  "completeness": {
+    "filled": 10,
+    "ratio": "1.00",
+    "sections": 10
+  },
+  "conflict": {
+    "applies": false,
+    "auto_picked": false,
+    "candidates": [],
+    "open": false
+  },
+  "documents": [
+    {
+      "bytes": 7833985,
+      "confidentiality": "PUBLIC",
+      "id": "drhp",
+      "label": "DRHP",
+      "ocr": false,
+      "pages": 371,
+      "path": "data/filings/sme/mundada-drhp.pdf",
+      "rank": 1,
+      "role": "rhp",
+      "sha256": "5a08a9307027c6bfb77304f7d86075beebbf37e9dc69659e1b47cbc64202729a",
+      "source": "Public NSE Emerge DRHP saved in this repo. The app does not call nseindia.com."
+    },
+    {
+      "bytes": 14143,
+      "confidentiality": "INTERNAL",
+      "id": "policy_text",
+      "label": "Investment policy",
+      "ocr": false,
+      "pages": 13,
+      "path": "data/filings/policy/investment_policy.pdf",
+      "rank": 4,
+      "role": "policy",
+      "sha256": "71447621b9c3fad449e1fde78e0391825529a630c6e32e1403f171b9328c9961",
+      "source": "Synthetic sample. Not AU's policy."
+    },
+    {
+      "bytes": 980241,
+      "confidentiality": "INTERNAL",
+      "id": "policy_scan",
+      "label": "Investment policy scan",
+      "ocr": true,
+      "pages": 13,
+      "path": "data/filings/policy/investment_policy_scan.pdf",
+      "rank": 4,
+      "role": "policy",
+      "sha256": "5d1335eb5851d28d8030049843db47e675e1cc37ec889cf540f6db2aa19e7f3b",
+      "source": "Image-only copy of the synthetic policy, for OCR."
+    }
+  ],
+  "exceptions": [
+    {
+      "category": "missing_or_unverified",
+      "confidentiality": "PUBLIC",
+      "detail": "No credit rating is disclosed. Not treated as a pass.",
+      "dismissable": false,
+      "id": "manual:credit_rating",
+      "resolved": false,
+      "severity": "review",
+      "title": "Credit rating is manual"
+    },
+    {
+      "category": "missing_or_unverified",
+      "confidentiality": "PUBLIC",
+      "detail": "Share count or price band is unverified, so market cap is not usable.",
+      "dismissable": false,
+      "id": "manual:post_issue_mcap",
+      "resolved": false,
+      "severity": "review",
+      "title": "Post-issue market cap is manual"
+    },
+    {
+      "category": "missing_or_unverified",
+      "confidentiality": "PUBLIC",
+      "detail": "Profit not available for FY2024, FY2025, FY2026.",
+      "dismissable": false,
+      "id": "manual:profitability",
+      "resolved": false,
+      "severity": "review",
+      "title": "Profitability is manual"
+    },
+    {
+      "category": "missing_or_unverified",
+      "confidentiality": "PUBLIC",
+      "detail": "Shareholding pattern is unverified.",
+      "dismissable": false,
+      "id": "manual:free_float",
+      "resolved": false,
+      "severity": "review",
+      "title": "Free float is manual"
+    },
+    {
+      "category": "missing_or_unverified",
+      "confidentiality": "RESTRICTED",
+      "detail": "Bid size is not set, so the post-bid holding is not tested.",
+      "dismissable": false,
+      "id": "manual:bank_holding",
+      "resolved": false,
+      "severity": "review",
+      "title": "Bank holding is manual"
+    },
+    {
+      "category": "missing_or_unverified",
+      "confidentiality": "RESTRICTED",
+      "detail": "Bid size is not set, so the post-bid exposure is not tested.",
+      "dismissable": false,
+      "id": "manual:industry_group",
+      "resolved": false,
+      "severity": "review",
+      "title": "Industry / group allotment is manual"
+    },
+    {
+      "category": "missing_or_unverified",
+      "confidentiality": "PUBLIC",
+      "detail": "Acquisition price is not verified, so the trigger is not set.",
+      "dismissable": false,
+      "id": "manual:stop_loss",
+      "resolved": false,
+      "severity": "review",
+      "title": "Stop-loss is manual"
+    },
+    {
+      "category": "missing_or_unverified",
+      "confidentiality": "RESTRICTED",
+      "detail": "Bid size is not set, so the post-bid exposure is not tested.",
+      "dismissable": false,
+      "id": "manual:issuer_limit",
+      "resolved": false,
+      "severity": "review",
+      "title": "Single-issuer limit is manual"
+    },
+    {
+      "category": "missing_or_unverified",
+      "confidentiality": "RESTRICTED",
+      "detail": "Bid size is not set, so the post-bid exposure is not tested.",
+      "dismissable": false,
+      "id": "manual:annual_limit",
+      "resolved": false,
+      "severity": "review",
+      "title": "Annual IPO book is manual"
+    },
+    {
+      "category": "missing_or_unverified",
+      "confidentiality": "RESTRICTED",
+      "detail": "Bid size is not set, so the post-bid exposure is not tested.",
+      "dismissable": false,
+      "id": "manual:cme_limit",
+      "resolved": false,
+      "severity": "review",
+      "title": "Capital market exposure is manual"
+    }
+  ],
+  "fields": [
+    {
+      "accepted": true,
+      "agreement": "agree",
+      "citation": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "rule",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "MUNDADA POLYCHEM LIMITED"
+      },
+      "confidentiality": "PUBLIC",
+      "gates": [
+        {
+          "detail": "Text value present.",
+          "gate": "schema",
+          "pass": true
+        },
+        {
+          "detail": "Quote sits on the cited page and the digits match.",
+          "gate": "quote",
+          "pass": true
+        },
+        {
+          "detail": "No cross-field identity is defined for this field.",
+          "gate": "arithmetic",
+          "pass": true
+        },
+        {
+          "detail": "Both extractors returned the same value.",
+          "gate": "agreement",
+          "pass": true
+        },
+        {
+          "detail": "No numeric range applies.",
+          "gate": "plausibility",
+          "pass": true
+        }
+      ],
+      "id": "issuer_name",
+      "kind": "text",
+      "label": "issuer name",
+      "origin": "extracted",
+      "passed": 5,
+      "period": "at_filing",
+      "rule_value": "MUNDADA POLYCHEM LIMITED",
+      "second": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "llm",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "MUNDADA POLYCHEM LIMITED"
+      },
+      "second_value": "MUNDADA POLYCHEM LIMITED",
+      "unit": "text",
+      "use": "usable",
+      "value": "MUNDADA POLYCHEM LIMITED"
+    },
+    {
+      "accepted": true,
+      "agreement": "agree",
+      "citation": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "rule",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "Corporate Identification Number: U25200MH2021PLC368274"
+      },
+      "confidentiality": "PUBLIC",
+      "gates": [
+        {
+          "detail": "Text value present.",
+          "gate": "schema",
+          "pass": true
+        },
+        {
+          "detail": "Quote sits on the cited page and the digits match.",
+          "gate": "quote",
+          "pass": true
+        },
+        {
+          "detail": "No cross-field identity is defined for this field.",
+          "gate": "arithmetic",
+          "pass": true
+        },
+        {
+          "detail": "Both extractors returned the same value.",
+          "gate": "agreement",
+          "pass": true
+        },
+        {
+          "detail": "No numeric range applies.",
+          "gate": "plausibility",
+          "pass": true
+        }
+      ],
+      "id": "cin",
+      "kind": "text",
+      "label": "cin",
+      "origin": "extracted",
+      "passed": 5,
+      "period": "at_filing",
+      "rule_value": "U25200MH2021PLC368274",
+      "second": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "llm",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "Identification Number: U25200MH2021PLC368274"
+      },
+      "second_value": "U25200MH2021PLC368274",
+      "unit": "text",
+      "use": "usable",
+      "value": "U25200MH2021PLC368274"
+    },
+    {
+      "accepted": true,
+      "agreement": "agree",
+      "citation": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "rule",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "Face Value ₹1/-"
+      },
+      "confidentiality": "PUBLIC",
+      "gates": [
+        {
+          "detail": "int value parsed.",
+          "gate": "schema",
+          "pass": true
+        },
+        {
+          "detail": "Quote sits on the cited page and the digits match.",
+          "gate": "quote",
+          "pass": true
+        },
+        {
+          "detail": "No cross-field identity is defined for this field.",
+          "gate": "arithmetic",
+          "pass": true
+        },
+        {
+          "detail": "Both extractors returned the same value.",
+          "gate": "agreement",
+          "pass": true
+        },
+        {
+          "detail": "Inside the configured range.",
+          "gate": "plausibility",
+          "pass": true
+        }
+      ],
+      "id": "face_value_inr",
+      "kind": "int",
+      "label": "face value inr",
+      "origin": "extracted",
+      "passed": 5,
+      "period": "at_offer",
+      "rule_value": "1",
+      "second": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "llm",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "face value of the Equity Shares is ₹1"
+      },
+      "second_value": "1",
+      "unit": "INR",
+      "use": "usable",
+      "value": "1"
+    },
+    {
+      "accepted": true,
+      "agreement": "agree",
+      "citation": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "rule",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "THE PROMOTERS OF OUR COMPANY ARE SAGAR VIJAYKUMAR MUNDADA, PRITESH VIJAYKUMAR MUNDADA, BHAVNA SAGAR \nMUNDADA, KIRAN PRITESH MUNDADA. \nDETAILS OF ISSUE"
+      },
+      "confidentiality": "PUBLIC",
+      "gates": [
+        {
+          "detail": "Text value present.",
+          "gate": "schema",
+          "pass": true
+        },
+        {
+          "detail": "Quote sits on the cited page and the digits match.",
+          "gate": "quote",
+          "pass": true
+        },
+        {
+          "detail": "No cross-field identity is defined for this field.",
+          "gate": "arithmetic",
+          "pass": true
+        },
+        {
+          "detail": "Both extractors returned the same value.",
+          "gate": "agreement",
+          "pass": true
+        },
+        {
+          "detail": "No numeric range applies.",
+          "gate": "plausibility",
+          "pass": true
+        }
+      ],
+      "id": "promoters",
+      "kind": "text",
+      "label": "promoters",
+      "origin": "extracted",
+      "passed": 5,
+      "period": "at_filing",
+      "rule_value": "SAGAR VIJAYKUMAR MUNDADA, PRITESH VIJAYKUMAR MUNDADA, BHAVNA SAGAR MUNDADA, KIRAN PRITESH MUNDADA",
+      "second": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "llm",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "PROMOTERS OF OUR COMPANY ARE SAGAR VIJAYKUMAR MUNDADA, PRITESH VIJAYKUMAR MUNDADA, BHAVNA SAGAR \nMUNDADA, KIRAN PRITESH MUNDADA."
+      },
+      "second_value": "SAGAR VIJAYKUMAR MUNDADA, PRITESH VIJAYKUMAR MUNDADA, BHAVNA SAGAR MUNDADA, KIRAN PRITESH MUNDADA",
+      "unit": "text",
+      "use": "usable",
+      "value": "SAGAR VIJAYKUMAR MUNDADA, PRITESH VIJAYKUMAR MUNDADA, BHAVNA SAGAR MUNDADA, KIRAN PRITESH MUNDADA"
+    },
+    {
+      "accepted": true,
+      "agreement": "agree",
+      "citation": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "rule",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "Up to 12,00,000 Equity shares \nof Face Value"
+      },
+      "confidentiality": "PUBLIC",
+      "gates": [
+        {
+          "detail": "int value parsed.",
+          "gate": "schema",
+          "pass": true
+        },
+        {
+          "detail": "Quote sits on the cited page and the digits match.",
+          "gate": "quote",
+          "pass": true
+        },
+        {
+          "detail": "No cross-field identity is defined for this field.",
+          "gate": "arithmetic",
+          "pass": true
+        },
+        {
+          "detail": "Both extractors returned the same value.",
+          "gate": "agreement",
+          "pass": true
+        },
+        {
+          "detail": "Inside the configured range.",
+          "gate": "plausibility",
+          "pass": true
+        }
+      ],
+      "id": "fresh_issue_shares",
+      "kind": "int",
+      "label": "fresh issue shares",
+      "origin": "extracted",
+      "passed": 5,
+      "period": "at_offer",
+      "rule_value": "1200000",
+      "second": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "llm",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "Up to 12,00,000 Equity Shares of \nFace Value"
+      },
+      "second_value": "1200000",
+      "unit": "shares",
+      "use": "usable",
+      "value": "1200000"
+    },
+    {
+      "accepted": true,
+      "agreement": "agree",
+      "citation": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "rule",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "aggregating to ₹ [●] Lakhs"
+      },
+      "confidentiality": "PUBLIC",
+      "gates": [
+        {
+          "detail": "Text value present.",
+          "gate": "schema",
+          "pass": true
+        },
+        {
+          "detail": "Quote sits on the cited page and the digits match.",
+          "gate": "quote",
+          "pass": true
+        },
+        {
+          "detail": "No cross-field identity is defined for this field.",
+          "gate": "arithmetic",
+          "pass": true
+        },
+        {
+          "detail": "Both extractors returned the same value.",
+          "gate": "agreement",
+          "pass": true
+        },
+        {
+          "detail": "No numeric range applies.",
+          "gate": "plausibility",
+          "pass": true
+        }
+      ],
+      "id": "fresh_issue_amount",
+      "kind": "text",
+      "label": "fresh issue amount",
+      "origin": "extracted",
+      "passed": 5,
+      "period": "at_offer",
+      "rule_value": "undisclosed",
+      "second": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "llm",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "aggregating to ₹ [●] Lakhs"
+      },
+      "second_value": "undisclosed",
+      "unit": "INR_lakh",
+      "use": "usable",
+      "value": "undisclosed"
+    },
+    {
+      "accepted": true,
+      "agreement": "agree",
+      "citation": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "rule",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "ENTIRE ISSUE CONSTITUTES FRESH ISSUE OF EQUITY SHARES"
+      },
+      "confidentiality": "PUBLIC",
+      "gates": [
+        {
+          "detail": "Text value present.",
+          "gate": "schema",
+          "pass": true
+        },
+        {
+          "detail": "Quote sits on the cited page and the digits match.",
+          "gate": "quote",
+          "pass": true
+        },
+        {
+          "detail": "No cross-field identity is defined for this field.",
+          "gate": "arithmetic",
+          "pass": true
+        },
+        {
+          "detail": "Both extractors returned the same value.",
+          "gate": "agreement",
+          "pass": true
+        },
+        {
+          "detail": "No numeric range applies.",
+          "gate": "plausibility",
+          "pass": true
+        }
+      ],
+      "id": "ofs_shares",
+      "kind": "text",
+      "label": "ofs shares",
+      "origin": "extracted",
+      "passed": 5,
+      "period": "at_offer",
+      "rule_value": "not_applicable",
+      "second": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "llm",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "DETAILS OF OFFER FOR SALE, SELLING SHAREHOLDERS AND THEIR AVERAGE COST OF ACQUISITION – NOT APPLICABLE"
+      },
+      "second_value": "not_applicable",
+      "unit": "shares",
+      "use": "usable",
+      "value": "not_applicable"
+    },
+    {
+      "accepted": true,
+      "agreement": "agree",
+      "citation": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "rule",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "Fresh Issue"
+      },
+      "confidentiality": "PUBLIC",
+      "gates": [
+        {
+          "detail": "Text value present.",
+          "gate": "schema",
+          "pass": true
+        },
+        {
+          "detail": "Quote sits on the cited page and the digits match.",
+          "gate": "quote",
+          "pass": true
+        },
+        {
+          "detail": "No cross-field identity is defined for this field.",
+          "gate": "arithmetic",
+          "pass": true
+        },
+        {
+          "detail": "Both extractors returned the same value.",
+          "gate": "agreement",
+          "pass": true
+        },
+        {
+          "detail": "No numeric range applies.",
+          "gate": "plausibility",
+          "pass": true
+        }
+      ],
+      "id": "offer_type",
+      "kind": "text",
+      "label": "offer type",
+      "origin": "extracted",
+      "passed": 5,
+      "period": "at_offer",
+      "rule_value": "fresh_issue",
+      "second": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "llm",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "Type Fresh Issue Size"
+      },
+      "second_value": "fresh_issue",
+      "unit": "text",
+      "use": "usable",
+      "value": "fresh_issue"
+    },
+    {
+      "accepted": true,
+      "agreement": "agree",
+      "citation": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "rule",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "Regulation 229(1) and"
+      },
+      "confidentiality": "PUBLIC",
+      "gates": [
+        {
+          "detail": "Text value present.",
+          "gate": "schema",
+          "pass": true
+        },
+        {
+          "detail": "Quote sits on the cited page and the digits match.",
+          "gate": "quote",
+          "pass": true
+        },
+        {
+          "detail": "No cross-field identity is defined for this field.",
+          "gate": "arithmetic",
+          "pass": true
+        },
+        {
+          "detail": "Both extractors returned the same value.",
+          "gate": "agreement",
+          "pass": true
+        },
+        {
+          "detail": "No numeric range applies.",
+          "gate": "plausibility",
+          "pass": true
+        }
+      ],
+      "id": "eligibility_regulation",
+      "kind": "text",
+      "label": "eligibility regulation",
+      "origin": "extracted",
+      "passed": 5,
+      "period": "at_offer",
+      "rule_value": "229(1)",
+      "second": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "llm",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "terms of Regulation 229(1)"
+      },
+      "second_value": "229(1)",
+      "unit": "text",
+      "use": "usable",
+      "value": "229(1)"
+    },
+    {
+      "accepted": true,
+      "agreement": "agree",
+      "citation": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "rule",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "SME Platform of National Stock Exchange of India Limited"
+      },
+      "confidentiality": "PUBLIC",
+      "gates": [
+        {
+          "detail": "Text value present.",
+          "gate": "schema",
+          "pass": true
+        },
+        {
+          "detail": "Quote sits on the cited page and the digits match.",
+          "gate": "quote",
+          "pass": true
+        },
+        {
+          "detail": "No cross-field identity is defined for this field.",
+          "gate": "arithmetic",
+          "pass": true
+        },
+        {
+          "detail": "Both extractors returned the same value.",
+          "gate": "agreement",
+          "pass": true
+        },
+        {
+          "detail": "No numeric range applies.",
+          "gate": "plausibility",
+          "pass": true
+        }
+      ],
+      "id": "segment_platform",
+      "kind": "text",
+      "label": "segment platform",
+      "origin": "extracted",
+      "passed": 5,
+      "period": "at_offer",
+      "rule_value": "NSE Emerge",
+      "second": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "llm",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "NSE EMERGE"
+      },
+      "second_value": "NSE Emerge",
+      "unit": "text",
+      "use": "usable",
+      "value": "NSE Emerge"
+    },
+    {
+      "accepted": true,
+      "agreement": "agree",
+      "citation": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "rule",
+        "label": "DRHP printed p.79",
+        "pdf_page": 84,
+        "printed_page": "79",
+        "quote": "Floor Price (₹ [●]"
+      },
+      "confidentiality": "PUBLIC",
+      "gates": [
+        {
+          "detail": "Text value present.",
+          "gate": "schema",
+          "pass": true
+        },
+        {
+          "detail": "Quote sits on the cited page and the digits match.",
+          "gate": "quote",
+          "pass": true
+        },
+        {
+          "detail": "No cross-field identity is defined for this field.",
+          "gate": "arithmetic",
+          "pass": true
+        },
+        {
+          "detail": "Both extractors returned the same value.",
+          "gate": "agreement",
+          "pass": true
+        },
+        {
+          "detail": "No numeric range applies.",
+          "gate": "plausibility",
+          "pass": true
+        }
+      ],
+      "id": "price_band_floor_inr",
+      "kind": "text",
+      "label": "price band floor inr",
+      "origin": "extracted",
+      "passed": 5,
+      "period": "at_offer",
+      "rule_value": "undisclosed",
+      "second": {
+        "doc_id": "drhp",
+        "doc_label": "DRHP",
+        "extractor": "llm",
+        "label": "DRHP PDF p.1",
+        "pdf_page": 1,
+        "printed_page": "pdf-1",
+        "quote": "[●]"
+      },
+      "second_value": "undisclosed",
+      "unit": "INR",
+      "use": "usable",
+      "value": "undisclosed"
+    }
+  ],
+  "ipo_id": "mundada",
+  "llm": {
+    "label": "Offline / mock (no API)",
+    "mode": "mock",
+    "note": "Deterministic second reader. No model was called and no text was sent off the machine.",
+    "remote_called": false,
+    "values_from": "deterministic_second_reader"
+  },
+  "machine_seconds": "13.86",
+  "market": {
+    "kind": "static_snapshot",
+    "live_feed": false,
+    "note": null,
+    "provider": "static_snapshot"
+  },
+  "name": "MUNDADA POLYCHEM LIMITED",
+  "ocr_policy": {
+    "clause_4_2_seen": true,
+    "confirmed": true,
+    "floor_2000_seen": true,
+    "note": "Pinned thresholds stay in the YAML. OCR does not replace them.",
+    "ocr_pages": 13,
+    "text_policy_has_2000_floor": true
+  },
+  "policy": [
+    {
+      "clause": "4.1",
+      "confidentiality": "PUBLIC",
+      "detail": "No credit rating is disclosed. Not treated as a pass.",
+      "fail_closed": true,
+      "id": "credit_rating",
+      "name": "Credit rating",
+      "observation": null,
+      "source": "internal_policy",
+      "status": "manual"
+    },
+    {
+      "clause": "4.2",
+      "confidentiality": "PUBLIC",
+      "detail": "Share count or price band is unverified, so market cap is not usable.",
+      "fail_closed": true,
+      "id": "post_issue_mcap",
+      "name": "Post-issue market cap",
+      "observation": null,
+      "source": "internal_policy",
+      "status": "manual"
+    },
+    {
+      "clause": "4.3",
+      "confidentiality": "PUBLIC",
+      "detail": "Profit not available for FY2024, FY2025, FY2026.",
+      "fail_closed": true,
+      "id": "profitability",
+      "name": "Profitability",
+      "observation": null,
+      "source": "internal_policy",
+      "status": "manual"
+    },
+    {
+      "clause": "4.4",
+      "confidentiality": "PUBLIC",
+      "detail": "Shareholding pattern is unverified.",
+      "fail_closed": true,
+      "id": "free_float",
+      "name": "Free float",
+      "observation": null,
+      "source": "internal_policy",
+      "status": "manual"
+    },
+    {
+      "clause": "5.1",
+      "confidentiality": "RESTRICTED",
+      "detail": "Bid size is not set, so the post-bid holding is not tested.",
+      "fail_closed": true,
+      "id": "bank_holding",
+      "name": "Bank holding",
+      "observation": null,
+      "source": "internal_policy",
+      "status": "manual"
+    },
+    {
+      "clause": "5.2",
+      "confidentiality": "RESTRICTED",
+      "detail": "Bid size is not set, so the post-bid exposure is not tested.",
+      "fail_closed": true,
+      "id": "industry_group",
+      "name": "Industry / group allotment",
+      "observation": null,
+      "source": "internal_policy",
+      "status": "manual"
+    },
+    {
+      "clause": "6.1",
+      "confidentiality": "PUBLIC",
+      "detail": "Acquisition price is not verified, so the trigger is not set.",
+      "fail_closed": true,
+      "id": "stop_loss",
+      "name": "Stop-loss",
+      "observation": null,
+      "source": "internal_policy",
+      "status": "manual"
+    },
+    {
+      "clause": "5.3",
+      "confidentiality": "RESTRICTED",
+      "detail": "Bid size is not set, so the post-bid exposure is not tested.",
+      "fail_closed": true,
+      "id": "issuer_limit",
+      "name": "Single-issuer limit",
+      "observation": null,
+      "source": "internal_policy",
+      "status": "manual"
+    },
+    {
+      "clause": "5.4",
+      "confidentiality": "RESTRICTED",
+      "detail": "Bid size is not set, so the post-bid exposure is not tested.",
+      "fail_closed": true,
+      "id": "annual_limit",
+      "name": "Annual IPO book",
+      "observation": null,
+      "source": "internal_policy",
+      "status": "manual"
+    },
+    {
+      "clause": "5.5",
+      "confidentiality": "RESTRICTED",
+      "detail": "Bid size is not set, so the post-bid exposure is not tested.",
+      "fail_closed": true,
+      "id": "cme_limit",
+      "name": "Capital market exposure",
+      "observation": null,
+      "source": "internal_policy",
+      "status": "manual"
+    },
+    {
+      "clause": "RBI-CME",
+      "confidentiality": "RESTRICTED",
+      "detail": "CME ceiling Rs 2000 Cr is within 40% of net worth (Rs 2000 Cr). Illustrative encoding, not a substitute for the current RBI circular.",
+      "fail_closed": true,
+      "id": "rbi_cme",
+      "name": "RBI capital-market exposure ceiling",
+      "observation": null,
+      "source": "rbi_norms_illustrative",
+      "status": "pass"
+    },
+    {
+      "clause": "7.1",
+      "confidentiality": "PUBLIC",
+      "detail": "Order is a book bid, not an anchor bid. Anchor allocation is used only as a quality signal.",
+      "fail_closed": true,
+      "id": "anchor_participation",
+      "name": "Anchor participation",
+      "observation": null,
+      "source": "internal_policy",
+      "status": "pass"
+    }
+  ],
+  "productivity": {
+    "assumed_reduction_percent": "88.80",
+    "assumed_review_minutes": "30",
+    "assumed_total_minutes": "30.23",
+    "machine_seconds": "13.86",
+    "mentor_baseline": "4–5 hours",
+    "mentor_baseline_minutes_midpoint": "270",
+    "note": "Machine time is measured on this run. The 30 minute review is an assumption for a reviewer who already has this pack, not a timed human study. Compared with the 4.5 hour midpoint of the mentor-call baseline, that assumption is the reduction shown.",
+    "target_minutes": "15–30"
+  },
+  "review": {
+    "checker": {
+      "actor_type": "scripted_demo",
+      "at": "2026-12-16T18:45:15+00:00",
+      "decision": "approve",
+      "name": "R. Iyer",
+      "reason": "The offer-size choice is recorded and no booked policy test is a fail. Manual items, including the unset bid and any missing rating, stay open. They are not passes.",
+      "role": "checker"
+    },
+    "decision": "approved",
+    "hard_blocks": [],
+    "maker": {
+      "actor_type": "scripted_demo",
+      "name": "A. Mehta",
+      "role": "dcm",
+      "submitted_at": "2026-12-16T18:45:15+00:00"
+    },
+    "scripted": true
+  },
+  "scenarios": [
+    {
+      "bid_cr": "0.00",
+      "bid_cr_input": "0",
+      "book_level": "RESTRICTED",
+      "detail": "Market cap is unverified, so the bid is not tested.",
+      "holding_status": "manual",
+      "note": "Illustrative scenario. Not the booked bid.",
+      "status": "manual"
+    },
+    {
+      "bid_cr": "10.00",
+      "bid_cr_input": "10",
+      "book_level": "RESTRICTED",
+      "detail": "Market cap is unverified, so the bid is not tested.",
+      "holding_status": "manual",
+      "note": "Illustrative scenario. Not the booked bid.",
+      "status": "manual"
+    },
+    {
+      "bid_cr": "15.00",
+      "bid_cr_input": "15",
+      "book_level": "RESTRICTED",
+      "detail": "Market cap is unverified, so the bid is not tested.",
+      "holding_status": "manual",
+      "note": "Illustrative scenario. Not the booked bid.",
+      "status": "manual"
+    },
+    {
+      "bid_cr": "42.00",
+      "bid_cr_input": "42",
+      "book_level": "RESTRICTED",
+      "detail": "Market cap is unverified, so the bid is not tested.",
+      "holding_status": "manual",
+      "note": "Illustrative scenario. Not the booked bid.",
+      "status": "manual"
+    }
+  ],
+  "sections": [
+    {
+      "id": "decision",
+      "lines": [
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "The committee is asked whether to place a book bid, and at what size. This draft does not recommend a bid, a size, or an investment. Anchor participation is out of scope: the bank does not bid as an anchor because of the lock-in. Anchor information is a signal only."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "Offline mode fills this prose from extracted facts. No model was asked to write it and no model did the arithmetic."
+        }
+      ],
+      "title": "1. Decision requested"
+    },
+    {
+      "id": "issuer",
+      "lines": [
+        {
+          "cite": "DRHP PDF p.1",
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Issuer: MUNDADA POLYCHEM LIMITED."
+        },
+        {
+          "cite": "DRHP PDF p.1",
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "CIN: U25200MH2021PLC368274."
+        },
+        {
+          "cite": "DRHP PDF p.1",
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Promoters: SAGAR VIJAYKUMAR MUNDADA, PRITESH VIJAYKUMAR MUNDADA, BHAVNA SAGAR MUNDADA, KIRAN PRITESH MUNDADA."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Registered office: N/A."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Lead managers: N/A."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Registrar: N/A."
+        },
+        {
+          "cite": "DRHP PDF p.1",
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Eligibility: Regulation 229(1)."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Listing: N/A. Segment: sme."
+        },
+        {
+          "cite": "DRHP PDF p.1",
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Platform: NSE Emerge."
+        }
+      ],
+      "title": "2. Issuer"
+    },
+    {
+      "id": "offer",
+      "lines": [
+        {
+          "cite": "DRHP PDF p.1",
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Offer type: fresh_issue. Fresh issue: N/A."
+        },
+        {
+          "cite": "DRHP PDF p.1",
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "OFS shares: not_applicable."
+        },
+        {
+          "cite": "DRHP PDF p.1",
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Fresh-issue shares: 1200000. Amount: undisclosed."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "RHP rupee amount: N/A."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Cap price Rs N/A (floor Rs undisclosed, cap Rs N/A). Bid lot N/A."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Employee reservation N/A shares, discount Rs N/A."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Prospectus OFS aggregate Rs N/A million."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Proceeds to the issuer: N/A."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "Gross at cap: Rs N/A Cr. Formula: shares × cap price."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "Employee discount: Rs N/A Cr."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "Net of that discount: Rs N/A Cr."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "N/A — this filing has no gross-versus-net offer-size conflict."
+        }
+      ],
+      "title": "3. Offer structure"
+    },
+    {
+      "id": "financials",
+      "lines": [
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Revenue Rs million, FY24 / FY25 / FY26 / Q1: N/A / N/A / N/A / N/A."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Total income FY26: Rs N/A million."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "PAT Rs million, FY24 / FY25 / FY26 / Q1: N/A / N/A / N/A / N/A."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Diluted EPS FY26: Rs N/A."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Net worth Rs million, FY24 / FY25 / FY26: N/A / N/A / N/A."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "RoNW reported, FY24 / FY25 / FY26 / weighted: N/A / N/A / N/A / N/A percent."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "N/A — a full-year P&L is not in the extract for this filing."
+        }
+      ],
+      "title": "4. Financial track record"
+    },
+    {
+      "id": "valuation",
+      "lines": [
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "Post-issue market cap: Rs N/A Cr. "
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "P/E on diluted EPS: N/A. "
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "NAV recomputed: Rs N/A. Extracted NAV: Rs N/A. "
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "RoNW FY26 recomputed on average net worth: N/A. "
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "RoNW FY24: the filing's average is N/A percent. Closing-method recomputation is N/A percent. Opening net worth was not extracted, so the average is not recomputed."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "Revenue growth FY26 vs FY25: N/A percent."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "PAT margin FY26 (PAT / total income): N/A percent."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "Stop-loss trigger: Rs N/A. Status: conditional, monitored after allotment."
+        }
+      ],
+      "title": "5. Valuation working"
+    },
+    {
+      "id": "anchor",
+      "lines": [
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "N/A — no anchor allotment is attached. At DRHP stage there is no anchor book to assess. This is not left blank."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Lock-in language, if the filing has it: N/A / N/A days."
+        }
+      ],
+      "title": "6. Anchor quality"
+    },
+    {
+      "id": "shareholding",
+      "lines": [
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Promoter shares N/A (N/A%)."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Public shares N/A (N/A%)."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Extracted",
+          "text": "Post-issue shares: N/A."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "Free-float test: manual. Shareholding pattern is unverified."
+        }
+      ],
+      "title": "7. Shareholding and free float"
+    },
+    {
+      "id": "policy",
+      "lines": [
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "Clause 4.1: Credit rating — manual. No credit rating is disclosed. Not treated as a pass."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "Clause 4.2: Post-issue market cap — manual. Share count or price band is unverified, so market cap is not usable."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "Clause 4.3: Profitability — manual. Profit not available for FY2024, FY2025, FY2026."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "Clause 4.4: Free float — manual. Shareholding pattern is unverified."
+        },
+        {
+          "cite": null,
+          "level": "RESTRICTED",
+          "tag": "Calculated",
+          "text": "Clause 5.1: Bank holding — manual. Bid size is not set, so the post-bid holding is not tested."
+        },
+        {
+          "cite": null,
+          "level": "RESTRICTED",
+          "tag": "Calculated",
+          "text": "Clause 5.2: Industry / group allotment — manual. Bid size is not set, so the post-bid exposure is not tested."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "Clause 6.1: Stop-loss — manual. Acquisition price is not verified, so the trigger is not set."
+        },
+        {
+          "cite": null,
+          "level": "RESTRICTED",
+          "tag": "Calculated",
+          "text": "Clause 5.3: Single-issuer limit — manual. Bid size is not set, so the post-bid exposure is not tested."
+        },
+        {
+          "cite": null,
+          "level": "RESTRICTED",
+          "tag": "Calculated",
+          "text": "Clause 5.4: Annual IPO book — manual. Bid size is not set, so the post-bid exposure is not tested."
+        },
+        {
+          "cite": null,
+          "level": "RESTRICTED",
+          "tag": "Calculated",
+          "text": "Clause 5.5: Capital market exposure — manual. Bid size is not set, so the post-bid exposure is not tested."
+        },
+        {
+          "cite": null,
+          "level": "RESTRICTED",
+          "tag": "Calculated",
+          "text": "Clause RBI-CME: RBI capital-market exposure ceiling — pass. CME ceiling Rs 2000 Cr is within 40% of net worth (Rs 2000 Cr). Illustrative encoding, not a substitute for the current RBI circular."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Calculated",
+          "text": "Clause 7.1: Anchor participation — pass. Order is a book bid, not an anchor bid. Anchor allocation is used only as a quality signal."
+        },
+        {
+          "cite": null,
+          "level": "INTERNAL",
+          "tag": "Narrative",
+          "text": "The RBI row is an illustrative percent of net worth. It is not legal advice and it is not the current Master Direction. Thresholds are the YAML rulebook. A missing or stale input is manual or a fail, never a pass."
+        }
+      ],
+      "title": "8. Policy and RBI"
+    },
+    {
+      "id": "exceptions",
+      "lines": [
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "Six categories: source conflict, extractor disagreement, policy breach, missing or unverified, stale or rejected data, gate or arithmetic."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "source_conflict: none."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "extractor_disagreement: none."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "policy_breach: none."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "missing_or_unverified (review): Credit rating is manual. No credit rating is disclosed. Not treated as a pass."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "missing_or_unverified (review): Post-issue market cap is manual. Share count or price band is unverified, so market cap is not usable."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "missing_or_unverified (review): Profitability is manual. Profit not available for FY2024, FY2025, FY2026."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "missing_or_unverified (review): Free float is manual. Shareholding pattern is unverified."
+        },
+        {
+          "cite": null,
+          "level": "RESTRICTED",
+          "tag": "Narrative",
+          "text": "missing_or_unverified (review): Bank holding is manual. Bid size is not set, so the post-bid holding is not tested."
+        },
+        {
+          "cite": null,
+          "level": "RESTRICTED",
+          "tag": "Narrative",
+          "text": "missing_or_unverified (review): Industry / group allotment is manual. Bid size is not set, so the post-bid exposure is not tested."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "missing_or_unverified (review): Stop-loss is manual. Acquisition price is not verified, so the trigger is not set."
+        },
+        {
+          "cite": null,
+          "level": "RESTRICTED",
+          "tag": "Narrative",
+          "text": "missing_or_unverified (review): Single-issuer limit is manual. Bid size is not set, so the post-bid exposure is not tested."
+        },
+        {
+          "cite": null,
+          "level": "RESTRICTED",
+          "tag": "Narrative",
+          "text": "missing_or_unverified (review): Annual IPO book is manual. Bid size is not set, so the post-bid exposure is not tested."
+        },
+        {
+          "cite": null,
+          "level": "RESTRICTED",
+          "tag": "Narrative",
+          "text": "missing_or_unverified (review): Capital market exposure is manual. Bid size is not set, so the post-bid exposure is not tested."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "stale_or_rejected_data: none."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "gate_or_arithmetic: none."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "Hard blocks: none. Manual items stay listed and are not a pass."
+        }
+      ],
+      "title": "9. Exceptions"
+    },
+    {
+      "id": "signoff",
+      "lines": [
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "Decision: approved."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "Maker: A. Mehta (dcm, scripted_demo). "
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "Checker: R. Iyer (checker, scripted_demo). approve. The offer-size choice is recorded and no booked policy test is a fail. Manual items, including the unset bid and any missing rating, stay open. They are not passes."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "Where the actors are marked scripted_demo, they are a recorded walkthrough of the control, not a human committee."
+        },
+        {
+          "cite": null,
+          "level": "PUBLIC",
+          "tag": "Narrative",
+          "text": "Audit events: 8. Tip hash: ac546b2f7c2c733cfac06f0dad86c52e2203c6a9da3868eeafd747029052af84."
+        }
+      ],
+      "title": "10. Maker-checker sign-off"
+    }
+  ],
+  "segment": "sme",
+  "stages": [
+    {
+      "detail": "3 documents hashed",
+      "id": "register",
+      "label": "Register",
+      "seconds": "0.01"
+    },
+    {
+      "detail": "PDF text with page numbers. Scan sent through Tesseract.",
+      "id": "parse",
+      "label": "Parse",
+      "seconds": "13.55"
+    },
+    {
+      "detail": "Offline / mock (no API)",
+      "id": "extract",
+      "label": "Extract",
+      "seconds": "0.02"
+    },
+    {
+      "detail": "11/11 usable",
+      "id": "verify",
+      "label": "Verify",
+      "seconds": "0.00"
+    },
+    {
+      "detail": "Source hierarchy does not auto-pick a different measure.",
+      "id": "reconcile",
+      "label": "Reconcile",
+      "seconds": "0.00"
+    },
+    {
+      "detail": "Decimal engine and the YAML rulebook. Fail closed.",
+      "id": "compute",
+      "label": "Compute",
+      "seconds": "0.00"
+    },
+    {
+      "detail": "Excel, IC note, exception report, audit trail.",
+      "id": "draft",
+      "label": "Draft and review",
+      "seconds": "0.28"
+    }
+  ],
+  "template": "ipo_note_v1",
+  "variant": "reviewed",
+  "wall_seconds": "13.87",
+  "workbook_inputs": {
+    "citations": {
+      "ofs_shares": "DRHP PDF p.1"
+    },
+    "discount_inr": null,
+    "employee_shares": null,
+    "industry_limit_cr": "50",
+    "industry_used_cr": "12",
+    "market_cap_ready": false,
+    "offer_choice_cr": null,
+    "offer_choice_label": null,
+    "ofs_shares": "not_applicable",
+    "pat_fy24": null,
+    "pat_fy25": null,
+    "pat_fy26": null,
+    "pat_q1": null,
+    "post_issue_shares": null,
+    "price_inr": null,
+    "revenue_fy24": null,
+    "revenue_fy25": null,
+    "revenue_fy26": null,
+    "revenue_q1": null,
+    "total_income_fy26": null
+  }
+}
