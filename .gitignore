@@ -10,8 +10,13 @@ node_modules/
 # Recorded LLM responses for internal/confidential documents
 data/replay_private/
 
+# Organiser's case package (confidential internal data: policy extract, CME, expected outputs)
+usecase 2_IPO Working Note/
+data/cases/*/internal/
+
 # Frontend
 frontend/node_modules/
 frontend/dist/
 frontend/test-results/
 frontend/playwright-report/
+.DS_Store

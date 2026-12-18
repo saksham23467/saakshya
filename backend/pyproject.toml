@@ -2,7 +2,7 @@
 name = "saakshya"
 version = "0.1.0"
 description = "Saakshya: evidence-grounded IPO note automation"
-requires-python = ">=3.13"
+requires-python = ">=3.13,<3.14"
 dependencies = [
     "fastapi",
     "uvicorn",
