@@ -23,13 +23,11 @@ if [ ! -f "$MARKER" ]; then
     # the demo always starts at v1; only the JWT secret is kept. The marker is written last.
     find "$STORAGE" -mindepth 1 -maxdepth 1 ! -name .jwt-secret -exec rm -rf {} +
     saakshya users sync
-    for entry in tonbo:10 govindah:1; do
-        slug="${entry%%:*}"
-        bid="${entry##*:}"
-        echo "[entrypoint] case $slug (bid $bid crore)"
+    for slug in tonbo govindah; do
+        echo "[entrypoint] case $slug (case default bid and oversubscription)"
         saakshya seed "$slug" --allow-missing
         saakshya extract "$slug" --provider replay
-        saakshya analyse "$slug" --bid "$bid"
+        saakshya analyse "$slug"
         saakshya render "$slug" --provider replay
     done
     # The scorecard may report failed items (exit 1); that must not stop the demo.
