@@ -16,6 +16,7 @@ const TAG_COLOUR: Record<ProvenanceTag, string> = {
   AI_NARRATIVE: PROVENANCE.AI_NARRATIVE,
   EXCEPTION: PROVENANCE.EXCEPTION_TEXT,
   IC: PROVENANCE.IC,
+  TEMPLATE: PROVENANCE.TEMPLATE,
 }
 
 /** The source a clicked chip opens: a document page, plus the fact whose highlight to draw. */

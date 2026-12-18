@@ -7,6 +7,8 @@ export const PROVENANCE = {
   EXCEPTION_TEXT: '#8A5A00',
   /** Lines left for the Investment Committee: the deck's ink, not a provenance colour. */
   IC: '#0E2A24',
+  /** Fixed wording of the Bank's note layout (memo header): neither a fact nor a calculation. */
+  TEMPLATE: '#37474F',
 } as const
 
 /** Exact strings the backend and the outputs use. */

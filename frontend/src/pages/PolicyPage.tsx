@@ -7,11 +7,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ApiError } from '@/lib/api'
-import { BID_PATTERN } from '@/lib/format'
+import { BID_PATTERN, OVERSUB_PATTERN } from '@/lib/format'
 import { useAuth } from '@/lib/auth'
 import { useCase } from '@/lib/caseContext'
 import { usePolicy, useWhatIf } from '@/lib/queries'
-import type { PolicyReport, RuleResult } from '@/lib/types'
+import type { PolicyReport, RuleResult, Sizing } from '@/lib/types'
 
 /** A bid in ₹ crore as the server accepts it: up to 6 digits and 2 decimals. */
 
@@ -131,28 +131,35 @@ function RuleCard({ r, whatIf }: { r: RuleResult; whatIf: RuleResult | null | un
   )
 }
 
-function WhatIfForm({ onResult }: { onResult: (bid: string, r: PolicyReport) => void }) {
+type WhatIfResult = { bid: string; oversubscription: string; report: PolicyReport }
+
+function WhatIfForm({ onResult }: { onResult: (r: WhatIfResult) => void }) {
   const kase = useCase()
   const run = useWhatIf(kase.slug)
   const [bid, setBid] = useState('')
-  const [invalid, setInvalid] = useState(false)
+  const [over, setOver] = useState('')
+  const [invalid, setInvalid] = useState<string | null>(null)
 
   function submit(e: FormEvent) {
     e.preventDefault()
     const value = bid.trim()
+    const times = over.trim()
     if (!BID_PATTERN.test(value)) {
-      setInvalid(true)
+      setInvalid('Enter the bid as a decimal amount in ₹ crore, such as 15 or 12.5 (up to 6 digits and 2 decimals).')
       return
     }
-    setInvalid(false)
-    run.mutate(value, { onSuccess: (r) => onResult(value, r) })
+    if (times && (!OVERSUB_PATTERN.test(times) || Number(times) < 1)) {
+      setInvalid('Enter the expected QIB oversubscription in times, such as 25 or 12.5 (at least 1).')
+      return
+    }
+    setInvalid(null)
+    run.mutate(
+      times ? { bid: value, oversubscription: times } : value,
+      { onSuccess: (r) => onResult({ bid: value, oversubscription: r.sizing?.oversubscription ?? times, report: r }) },
+    )
   }
 
-  const error = invalid
-    ? 'Enter the bid as a decimal amount in ₹ crore, such as 15 or 12.5 (up to 6 digits and 2 decimals).'
-    : run.error instanceof ApiError
-      ? run.error.detail
-      : run.error?.message
+  const error = invalid ?? (run.error instanceof ApiError ? run.error.detail : run.error?.message)
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-3 rounded-xl bg-ink px-5 py-4 text-white shadow-card [&_label]:text-sage">
       <div className="grid gap-1">
@@ -164,16 +171,30 @@ function WhatIfForm({ onResult }: { onResult: (bid: string, r: PolicyReport) => 
           inputMode="decimal"
           className="h-8 w-36 bg-white"
           value={bid}
-          aria-invalid={invalid || undefined}
+          aria-invalid={invalid ? true : undefined}
           onChange={(e) => setBid(e.target.value)}
+        />
+      </div>
+      <div className="grid gap-1">
+        <Label htmlFor="wi-over" className="text-xs text-slate">
+          Expected QIB oversubscription (times)
+        </Label>
+        <Input
+          id="wi-over"
+          inputMode="decimal"
+          placeholder="case default"
+          className="h-8 w-36 bg-white"
+          value={over}
+          onChange={(e) => setOver(e.target.value)}
         />
       </div>
       <Button type="submit" size="sm" className="bg-saffron text-ink hover:bg-saffron/85" disabled={run.isPending}>
         {run.isPending ? 'Running…' : 'Run what-if'}
       </Button>
       <p className="max-w-md text-xs text-sage">
-        Recomputes the bid-dependent limits for this amount. Nothing is saved except an audit
-        event; the saved analysis does not change.
+        Recomputes the expected allotment and every limit for this bid. The ₹50 crore industry
+        cap and the 1% holding cap are tested on the allotment, as in the Bank&apos;s working.
+        Nothing is saved except an audit event.
       </p>
       {error && (
         <p role="alert" className="basis-full rounded-sm bg-white px-2 py-1 text-sm text-vermilion">
@@ -184,11 +205,42 @@ function WhatIfForm({ onResult }: { onResult: (bid: string, r: PolicyReport) => 
   )
 }
 
+const SIZING_ROWS: [string, string][] = [
+  ['application_shares', 'Shares applied for (whole lots)'],
+  ['expected_allotment_amount', 'Expected allotment (₹ crore)'],
+  ['expected_allotment_shares', 'Expected allotment (shares)'],
+  ['bank_holding_pct', 'Bank holding after allotment (%)'],
+  ['industry_exposure_after_allotment', 'Industry exposure after allotment (₹ crore)'],
+  ['aggregate_ipo_headroom', 'Mainboard limit headroom (₹ crore)'],
+  ['full_book_at_upper', 'Full book (₹ crore)'],
+  ['max_permissible_bid', 'Largest permissible bid (₹ crore)'],
+]
+
+function SizingPanel({ sizing }: { sizing: Sizing }) {
+  const rows = SIZING_ROWS.filter(([k]) => sizing.metrics[k])
+  if (rows.length === 0) return null
+  return (
+    <section aria-label="Sizing" className="rounded-xl bg-white p-5 shadow-card">
+      <h3 className="font-heading text-[1.15rem] text-ink">Sizing at this bid</h3>
+      <dl className="mt-2 grid gap-x-6 gap-y-1 text-[13px] sm:grid-cols-2">
+        {rows.map(([k, label]) => (
+          <div key={k} className="flex justify-between gap-3 border-b border-border/60 py-1">
+            <dt className="text-slate">{label}</dt>
+            <dd className="figure text-ink" data-testid={`sizing-${k}`}>
+              <Text value={sizing.metrics[k].display} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
 export function PolicyPage() {
   const kase = useCase()
   const { user, can } = useAuth()
   const policy = usePolicy(kase.slug)
-  const [whatIf, setWhatIf] = useState<{ bid: string; report: PolicyReport } | null>(null)
+  const [whatIf, setWhatIf] = useState<WhatIfResult | null>(null)
   const dcm = user?.clearance === 'dcm_only' && can('run')
 
   if (policy.isLoading) return <p className="p-6 text-sm text-slate">Loading the policy checks…</p>
@@ -211,13 +263,16 @@ export function PolicyPage() {
       <h2 className="font-heading text-[1.6rem] text-ink">Policy</h2>
       <Banner report={report} />
       {dcm && (
-        <WhatIfForm onResult={(bid, r) => setWhatIf({ bid, report: r })} />
+        <WhatIfForm onResult={setWhatIf} />
       )}
       {whatIf && (
         <p className="text-sm text-ink">
-          What-if at ₹ {whatIf.bid} crore: <strong>{conclusionText(whatIf.report)}</strong>
+          What-if at ₹ {whatIf.bid} crore
+          {whatIf.oversubscription ? ` and ${whatIf.oversubscription}x QIB oversubscription` : ''}:{' '}
+          <strong>{conclusionText(whatIf.report)}</strong>
         </p>
       )}
+      {whatIf?.report.sizing && <SizingPanel sizing={whatIf.report.sizing} />}
       {groups.map((g) => (
         <section key={g.title} aria-label={g.title} className="grid gap-3">
           <h3 className="font-heading text-[1.15rem] text-ink">{g.title}</h3>

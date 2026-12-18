@@ -74,3 +74,5 @@ export function citeLabel(docLabel: string | null, pageNo: number | null): strin
 /** A bid in ₹ crore as the server accepts it: up to 6 digits and 2 decimals, ASCII only.
  * Validation only; the browser never computes with it. */
 export const BID_PATTERN = /^\d{1,6}(\.\d{1,2})?$/
+/** Expected QIB oversubscription in times, as the server accepts it (1 to 9999.99). */
+export const OVERSUB_PATTERN = /^\d{1,4}(\.\d{1,2})?$/

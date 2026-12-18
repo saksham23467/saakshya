@@ -19,8 +19,10 @@ vi.mock('@/components/PdfPane', () => ({
 const mocked = vi.mocked(apiFetch)
 
 const SECTIONS = [
-  'Executive Summary', 'Company & Industry Profile', 'Issue Details', 'Financial Analysis',
-  'Strengths', 'Risks', 'Valuation', 'Anchor Assessment', 'Compliance Status', 'Recommendation',
+  'Memorandum', 'Executive Summary', 'Company & Industry Profile', 'Strengths', 'Issue Details',
+  'Financial Analysis', 'Valuation', 'Anchor Assessment', 'Limits', 'Current Exposure Summary',
+  'Proposal', 'Compliance Status', 'Deviation', 'Regulatory Limits', 'Risks', 'Recommendation',
+  'Sign-off',
 ]
 const line = (over: Partial<NoteLine>): NoteLine => ({
   tag: 'EXTRACTED', label: null, text: '', citations: [], refs: [], fact_ref: null,
@@ -54,7 +56,9 @@ const note: NoteJson = {
                     refs: [[1, 94], [1, 95]] })]
           : name === 'Recommendation'
             ? [line({ tag: 'IC', text: 'IC decision: to be recorded by the Investment Committee' })]
-            : [],
+            : name === 'Memorandum'
+              ? [line({ tag: 'TEMPLATE', label: 'To', text: 'Investment Committee' })]
+              : [],
   })),
 }
 const outputs: OutputVersion[] = [
@@ -80,7 +84,7 @@ describe('NotePage', () => {
     })
   })
 
-  it('shows the latest version’s 10 sections in order', async () => {
+  it('shows the latest version’s 17 sections in order', async () => {
     renderCaseTab(<NotePage />)
     await screen.findByText('Executive Summary')
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
@@ -94,6 +98,7 @@ describe('NotePage', () => {
     expect(within(row).getByText('[EXTRACTED]')).toBeInTheDocument()
     expect(screen.getByText('[CALCULATED]')).toBeInTheDocument()
     expect(screen.getAllByText('[AI_NARRATIVE]').length).toBeGreaterThan(0)
+    expect(screen.getByText('[TEMPLATE]')).toBeInTheDocument()
     const exc = screen.getByText('Total borrowings (FY2026)').closest('li') as HTMLElement
     expect(exc).toHaveAttribute('data-exception', 'true')
     expect(screen.getByText('For the committee to decide')).toBeInTheDocument()
@@ -146,6 +151,12 @@ describe('NotePage', () => {
     expect(screen.queryByRole('button', { name: 'RHP p.9' })).not.toBeInTheDocument()
   })
 
+  it('tags memorandum lines as TEMPLATE', async () => {
+    renderCaseTab(<NotePage />)
+    const row = (await screen.findByText('Investment Committee')).closest('li') as HTMLElement
+    expect(within(row).getByText('[TEMPLATE]')).toBeInTheDocument()
+  })
+
   it('never recommends', async () => {
     renderCaseTab(<NotePage />)
     await screen.findByText('Executive Summary')
@@ -155,7 +166,7 @@ describe('NotePage', () => {
   it('sets the note as one article named after its version', async () => {
     renderCaseTab(<NotePage />)
     const paper = await screen.findByRole('article', { name: 'IC note v3' })
-    expect(within(paper).getAllByRole('heading', { level: 3 })).toHaveLength(10)
+    expect(within(paper).getAllByRole('heading', { level: 3 })).toHaveLength(17)
   })
 
   it('underlines figures in their provenance colour and rules narrative lines in violet', async () => {

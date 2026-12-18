@@ -276,6 +276,19 @@ export interface RuleResult {
   utilisation_pct?: string | null
 }
 
+/** One sizing figure of a what-if, as the server formats it. */
+export interface SizingMetric {
+  display: string
+  status: string
+  unit: string
+}
+
+/** POST /what-if only: the expected allotment, holding and the largest permissible bid. */
+export interface Sizing {
+  oversubscription: string | null
+  metrics: Record<string, SizingMetric>
+}
+
 /** GET /cases/{slug}/policy. */
 export interface PolicyReport {
   results: RuleResult[]
@@ -283,6 +296,7 @@ export interface PolicyReport {
   provisional: boolean
   reasons: string[]
   interim_loss: string | null
+  sizing?: Sizing
 }
 
 export interface ExceptionItem {
@@ -396,7 +410,7 @@ export interface Transition {
 }
 
 /** `IC` lines are left blank for the Investment Committee to fill in. */
-export type ProvenanceTag = 'EXTRACTED' | 'CALCULATED' | 'AI_NARRATIVE' | 'EXCEPTION' | 'IC'
+export type ProvenanceTag = 'EXTRACTED' | 'CALCULATED' | 'AI_NARRATIVE' | 'EXCEPTION' | 'IC' | 'TEMPLATE'
 
 export interface NoteLine {
   tag: ProvenanceTag

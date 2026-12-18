@@ -171,11 +171,15 @@ export function useAddComment(slug: string, entityType: CommentEntity, entityId:
  * event, so no saved query is invalidated. */
 export function useWhatIf(slug: string) {
   return useMutation({
-    mutationFn: (bid: string) =>
-      apiFetch<PolicyReport>(`${casePath(slug)}/what-if`, {
+    mutationFn: (input: string | { bid: string; oversubscription?: string }) => {
+      const { bid, oversubscription } = typeof input === 'string' ? { bid: input } : input
+      return apiFetch<PolicyReport>(`${casePath(slug)}/what-if`, {
         method: 'POST',
-        body: JSON.stringify({ bid_amount: bid }),
-      }),
+        body: JSON.stringify(
+          oversubscription ? { bid_amount: bid, oversubscription } : { bid_amount: bid },
+        ),
+      })
+    },
   })
 }
 
