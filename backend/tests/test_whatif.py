@@ -29,26 +29,30 @@ def test_whatif_writes_one_audit_event(analysed_db):  # noqa: F811
     session, cfg, _ = analysed_db
     run = run_analysis(session, "tonbo", settings=cfg)
     n_metrics = session.scalar(select(func.count()).select_from(MetricRow))
-    rep = what_if(session, "tonbo", Decimal(15), actor="tester", settings=cfg)
+    # Same application, weaker QIB demand: allotment 595/10 = 59.50, industry 14+59.50 > 50
+    rep = what_if(session, "tonbo", Decimal(595), actor="tester", settings=cfg, oversubscription="10")
     assert _rule(rep).status == "FAIL"
     ev = _events(session)
     assert len(ev) == 1 and ev[0].actor == "tester" and ev[0].entity_id == run.id
     after = json.loads(ev[0].after_json)
-    assert after["bid_amount"] == "15"
+    assert after["bid_amount"] == "595"
+    assert after["oversubscription"] == "10"
     assert after["statuses"]["IP/EQ/4.3.1"] == "FAIL"
     assert after["conclusion"] == rep.conclusion
     # the persisted analysis is untouched
     assert session.scalar(select(func.count()).select_from(AnalysisRun)) == 1
     assert session.scalar(select(func.count()).select_from(MetricRow)) == n_metrics
-    assert session.get(AnalysisRun, run.id).bid_amount is None
+    assert session.get(AnalysisRun, run.id).bid_amount == "595"
     assert verify_chain(session).ok
 
 
-def test_whatif_bid_10_passes_with_near_limit(analysed_db):  # noqa: F811
+def test_whatif_default_bid_passes_with_mainboard_near_limit(analysed_db):  # noqa: F811
     session, cfg, _ = analysed_db
     run_analysis(session, "tonbo", settings=cfg)
-    r = _rule(what_if(session, "tonbo", "10", actor="t", settings=cfg))
+    r = _rule(what_if(session, "tonbo", "595", actor="t", settings=cfg), "IP/EQ/4.4.2")
     assert r.status == "PASS" and r.near_limit
+    industry = _rule(what_if(session, "tonbo", "595", actor="t", settings=cfg))
+    assert industry.status == "PASS" and not industry.near_limit
 
 
 @pytest.mark.parametrize("bad", ["0", "-5", "abc", "NaN", "Infinity", ""])
@@ -73,9 +77,9 @@ def test_whatif_cli(analysed_db, monkeypatch):  # noqa: F811
     session, cfg, _ = analysed_db
     run_analysis(session, "tonbo", settings=cfg)
     monkeypatch.setattr("saakshya.cli.get_settings", lambda: cfg)
-    res = runner.invoke(cli_app, ["whatif", "tonbo", "--bid", "15"])
+    res = runner.invoke(cli_app, ["whatif", "tonbo", "--bid", "595", "--oversubscription", "10"])
     assert res.exit_code == 0, res.output
-    assert "IP/EQ/4.3.1" in res.output and "FAIL" in res.output and "provisional" not in res.output
+    assert "IP/EQ/4.3.1" in res.output and "FAIL" in res.output and "provisional" in res.output
     for bad in ("0", "abc"):
         assert runner.invoke(cli_app, ["whatif", "tonbo", "--bid", bad]).exit_code == 2
     assert runner.invoke(cli_app, ["whatif", "nope", "--bid", "5"]).exit_code == 2
@@ -118,12 +122,14 @@ def test_whatif_api(analysed_db):  # noqa: F811
     with TestClient(create_app(cfg)) as client:
         assert client.post("/cases/tonbo/what-if", json={"bid_amount": "15"}).status_code == 401
         login(client, "asha.analyst")
-        r = client.post("/cases/tonbo/what-if", json={"bid_amount": "15"})
+        r = client.post("/cases/tonbo/what-if", json={"bid_amount": "595", "oversubscription": "10"})
         assert r.status_code == 200, r.text
         body = r.json()
         by = {x["rule_id"]: x for x in body["results"]}
         assert by["IP/EQ/4.3.1"]["status"] == "FAIL"
-        assert body["conclusion"] == "BLOCKED" and body["provisional"] is False
+        assert body["conclusion"] == "BLOCKED" and body["provisional"] is True
+        assert body["sizing"]["oversubscription"] == "10"
+        assert "expected_allotment_amount" in body["sizing"]["metrics"]
         for bad in ("0", "-5", "abc"):
             assert client.post("/cases/tonbo/what-if", json={"bid_amount": bad}).status_code == 422
         assert client.post("/cases/tonbo/what-if", json={"bid_amount": 15}).status_code == 422

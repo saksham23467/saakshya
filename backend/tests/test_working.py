@@ -29,12 +29,13 @@ from tests.test_policy_engine import (
 )
 
 TABS = [
-    "Summary",
+    "IPO Summary",
+    "Allotment & Sizing",
+    "Limits & Policy Tests",
     "Extracted Data",
     "Financial Analysis",
     "Valuation",
     "Anchor Analysis",
-    "Limits & Policy Tests",
     "Exceptions & Sources",
 ]
 OMAP = load_output_map(CONFIG / "output_map.yaml", CATALOG, RULES)
@@ -53,16 +54,18 @@ def facts_for(over=None):
     return base_facts(extra)
 
 
-def analysis(facts=None, bid="10"):
+def analysis(facts=None, bid="595", over="25"):
     facts = facts if facts is not None else facts_for()
     thr, units = policy_thresholds(RULES)
     metrics = compute_metrics(
         SPECS, facts, PERIODS, cme=cme_values(CME), bid=None if bid is None else Decimal(bid),
         thresholds=thr, doc_labels={1: "RHP"}, threshold_units=units,
+        assumptions={} if over is None else {"oversubscription": Decimal(over)},
     )  # fmt: skip
     policy = evaluate_policy(RULES, facts, metrics, CME, CFG, AS_OF)
     run = AnalysisRun(id="a1", case_id=1, extraction_run_id="r", as_of=AS_OF, bid_amount=bid,
-                      conclusion=policy.conclusion, provisional=policy.provisional)  # fmt: skip
+                      oversubscription=over, conclusion=policy.conclusion,
+                      provisional=policy.provisional)  # fmt: skip
     exc = [(1, ExceptionItem("conflict", "high", True, "field", "x", None, "x conflict"))]
     return LoadedAnalysis(run, facts, metrics, policy, exc)
 
@@ -86,7 +89,18 @@ def find(ws, ref, col=3, nth=0):
     return ws.cell(hits[nth], col)
 
 
-def test_seven_tabs_in_order_with_banner(tmp_path):
+SIZING = "Allotment & Sizing"
+
+
+def home(wb, ref, col=3):
+    """The first cell of `ref` in tab order (an input's editable home)."""
+    for ws in wb:
+        if any(ws.cell(r, 2).value == ref for r in range(4, ws.max_row + 1)):
+            return find(ws, ref, col)
+    raise KeyError(ref)
+
+
+def test_the_banks_tabs_in_order_with_banner(tmp_path):
     path, _, _ = written(tmp_path)
     wb = openpyxl.load_workbook(path)
     assert wb.sheetnames == TABS
@@ -100,7 +114,7 @@ def test_seven_tabs_in_order_with_banner(tmp_path):
         assert [c.value for c in ws[3]][3:7] == ["FY2024", "FY2025", "FY2026", "Q1FY2027"]
     path2 = tmp_path / "plain.xlsx"
     write_working(build(analysis(), synthetic=False), path2)
-    assert openpyxl.load_workbook(path2)["Summary"]["A1"].value is None
+    assert openpyxl.load_workbook(path2)["IPO Summary"]["A1"].value is None
 
 
 def test_margin_cell_is_formula_and_recalcs(tmp_path):
@@ -173,24 +187,26 @@ def test_rule_row_live_if(tmp_path):
         rule.value.startswith("=IF(")
         and expected[f"Limits & Policy Tests!{rule.coordinate}"] == "PASS"
     )
-    bid = find(ws, "proposal:bid_amount")
-    assert bid.value == 10
+    bid, over = find(wb[SIZING], "proposal:bid_amount"), find(wb[SIZING], "proposal:oversubscription")
+    assert (bid.value, over.value) == (595, 25)
     xl = ExcelCompiler(filename=str(path))
     assert xl.evaluate(quote_address(f"Limits & Policy Tests!{rule.coordinate}")) == "PASS"
-    bid.value = 15
-    changed = path.with_name("w15.xlsx")
+    after = find(wb[SIZING], "metric:industry_exposure_after_allotment")
+    # weaker demand: at 10x the same application is allotted 59.50, over the 50 crore cap
+    over.value = 10
+    changed = path.with_name("w10x.xlsx")
     wb.save(changed)
     xl2 = ExcelCompiler(filename=str(changed))
     assert xl2.evaluate(quote_address(f"Limits & Policy Tests!{rule.coordinate}")) == "FAIL"
-    after = find(ws, "metric:industry_exposure_after_bid")
-    assert xl2.evaluate(quote_address(f"Limits & Policy Tests!{after.coordinate}")) == 53
+    assert xl2.evaluate(quote_address(f"{SIZING}!{after.coordinate}")) == pytest.approx(73.5)
 
 
 def test_repeat_bid_cells_link_to_the_first(tmp_path):
     path, _, _ = written(tmp_path)
-    ws = openpyxl.load_workbook(path)["Limits & Policy Tests"]
-    first, second = find(ws, "proposal:bid_amount"), find(ws, "proposal:bid_amount", nth=1)
-    assert second.value == f"={first.coordinate}"
+    wb = openpyxl.load_workbook(path)
+    first = find(wb[SIZING], "proposal:bid_amount")
+    second = find(wb["Limits & Policy Tests"], "proposal:bid_amount")
+    assert second.value == f"='{SIZING}'!{first.coordinate}"
 
 
 def test_extracted_cell_comment_has_source(tmp_path):
@@ -201,7 +217,7 @@ def test_extracted_cell_comment_has_source(tmp_path):
     assert cell.comment.text.startswith("RHP p.10 \u00b7 gates")
     assert "/5" in cell.comment.text
     # other tabs link to it with a formula
-    link = find(openpyxl.load_workbook(path)["Summary"], "field:issue.price_band_upper")
+    link = find(openpyxl.load_workbook(path)["IPO Summary"], "field:issue.price_band_upper")
     assert link.value.startswith("='Extracted Data'!")
 
 
@@ -243,10 +259,10 @@ def test_verify_recalc_reports_mismatch(tmp_path):
 
 def test_no_formula_for_missing_metrics_and_no_bid(tmp_path):
     path, _, _ = written(tmp_path, analysis(bid=None))
-    ws = openpyxl.load_workbook(path)["Limits & Policy Tests"]
-    after = find(ws, "metric:industry_exposure_after_bid")
+    wb = openpyxl.load_workbook(path)
+    after = find(wb[SIZING], "metric:industry_exposure_after_allotment")
     assert after.data_type == "s" and after.value.startswith("Not available")
-    rule = find(ws, "rule:IP/EQ/4.3.1")
+    rule = find(wb["Limits & Policy Tests"], "rule:IP/EQ/4.3.1")
     assert rule.data_type == "s" and rule.value == "MANUAL_REVIEW"
 
 
@@ -256,21 +272,21 @@ LIM = "Limits & Policy Tests"
 def recalc_with_bid(tmp_path, bid_value):
     path, _, _ = written(tmp_path)
     wb = openpyxl.load_workbook(path)
-    ws = wb[LIM]
-    find(ws, "proposal:bid_amount").value = bid_value
+    find(wb[SIZING], "proposal:bid_amount").value = bid_value
     out = tmp_path / "edited.xlsx"
     wb.save(out)
     xl = ExcelCompiler(filename=str(out))
 
     def ev(ref):
-        return xl.evaluate(quote_address(f"{LIM}!{find(ws, ref).coordinate}"))
+        cell = home(wb, ref)
+        return xl.evaluate(quote_address(f"{cell.parent.title}!{cell.coordinate}"))
 
     return ev
 
 
 def test_bid_cell_has_validation(tmp_path):
     path, _, _ = written(tmp_path)
-    ws = openpyxl.load_workbook(path)[LIM]
+    ws = openpyxl.load_workbook(path)[SIZING]
     bid = find(ws, "proposal:bid_amount")
     dvs = [d for d in ws.data_validations.dataValidation if bid.coordinate in d.sqref]
     assert dvs and dvs[0].type == "decimal" and dvs[0].operator == "greaterThan"
@@ -281,15 +297,16 @@ def test_bid_cell_has_validation(tmp_path):
 def test_bad_bid_shows_check_bid(tmp_path, bad):
     ev = recalc_with_bid(tmp_path, bad)
     assert ev("rule:IP/EQ/4.3.1") == "CHECK BID"
-    assert ev("metric:industry_exposure_after_bid") == "CHECK BID"
+    assert ev("metric:industry_exposure_after_allotment") == "CHECK BID"
     assert ev("metric:industry_headroom") == "CHECK BID"
     assert ev("rule:IP/EQ/4.4.1") == "CHECK BID"
 
 
-def test_bid_at_the_limit_passes_with_zero_headroom(tmp_path):
-    ev = recalc_with_bid(tmp_path, 12)
+def test_allotment_at_the_cap_passes_with_zero_headroom(tmp_path):
+    ev = recalc_with_bid(tmp_path, 900)  # 900 / 25 = 36; 14 existing + 36 = 50
     assert ev("rule:IP/EQ/4.3.1") == "PASS"
     assert ev("metric:industry_headroom") == 0
+    assert ev("rule:IP/EQ/4.4.2") == "FAIL"  # 1,236 + 900 is over 15% of net worth (1,860)
 
 
 def test_static_text_names_the_bid_it_was_analysed_at(tmp_path):
@@ -297,8 +314,8 @@ def test_static_text_names_the_bid_it_was_analysed_at(tmp_path):
     ws = openpyxl.load_workbook(path)[LIM]
     status = find(ws, "rule:IP/EQ/4.3.1", col=8)
     source = find(ws, "rule:IP/EQ/4.3.1", col=9)
-    assert status.value == "LIVE \u2013 as analysed at bid 10: PASS"
-    assert source.value.startswith("As analysed at bid 10: ")
+    assert status.value == "LIVE \u2013 as analysed at bid 595: PASS"
+    assert source.value.startswith("As analysed at bid 595: ")
 
 
 def test_live_rule_with_review_input_is_amber_not_green(tmp_path):
@@ -307,7 +324,7 @@ def test_live_rule_with_review_input_is_amber_not_green(tmp_path):
     a = analysis()
     a.metrics = [
         replace(m, status="REVIEW", reason="needs review")
-        if m.metric_id == "industry_exposure_after_bid" else m
+        if m.metric_id == "industry_exposure_after_allotment" else m
         for m in a.metrics
     ]  # fmt: skip
     path, _, _ = written(tmp_path, a)
@@ -325,15 +342,17 @@ def test_cme_and_threshold_sources_name_file_and_sheet(tmp_path):
     write_working(
         build_working(a, OMAP, SPECS, PERIODS, synthetic=True, rules=RULES, lookups=lk), path
     )
-    ws = openpyxl.load_workbook(path)[LIM]
+    wb = openpyxl.load_workbook(path)
+    ws = wb[LIM]
     assert (
-        find(ws, "cme:industry_exposure_existing", col=9).value
+        home(wb, "cme:industry_exposure_existing", col=9).value
         == "synthetic CME cme_summary.xlsx \u00b7 Holdings"
     )
     assert (
-        find(ws, "cme:annual_ipo_utilised", col=9).value
-        == "synthetic CME cme_summary.xlsx \u00b7 Limits"
+        find(ws, "cme:mainboard_ipo_exposure", col=9).value
+        == "synthetic CME cme_summary.xlsx \u00b7 Exposure"
     )
+    assert find(ws, "cme:bank_net_worth", col=9).value == "synthetic CME cme_summary.xlsx \u00b7 Capital"
     assert find(ws, "threshold:IP/EQ/4.3.1", col=9).value == "config/policy_rules.yaml IP/EQ/4.3.1"
 
 

@@ -2,7 +2,6 @@ import subprocess
 import sys
 import time
 import zipfile
-from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -19,63 +18,52 @@ def _dec(value) -> Decimal:
     return Decimal(str(value)).quantize(Decimal("0.01"))
 
 
-def _generate(out: Path) -> openpyxl.Workbook:
-    subprocess.run([sys.executable, str(SCRIPT), "--out", str(out)], check=True, cwd=REPO_ROOT)
+def _generate(out: Path, *extra: str) -> openpyxl.Workbook:
+    subprocess.run([sys.executable, str(SCRIPT), *extra, "--out", str(out)], check=True, cwd=REPO_ROOT)
     return openpyxl.load_workbook(out)
+
+
+def _items(wb, sheet: str) -> dict:
+    return {r[0]: r[1:] for r in wb[sheet].iter_rows(min_row=HEADER_ROW + 1, values_only=True) if r[0]}
 
 
 def _holdings(wb) -> list[dict]:
     rows = list(wb["Holdings"].iter_rows(min_row=HEADER_ROW, values_only=True))
     header = list(rows[0])
     assert header == [
-        "Issuer", "Group", "Industry", "Instrument", "Acquisition Date", "Shares", "Cost (INR crore)",
-    ]
+        "Issuer", "Group", "Industry", "Portfolio", "Acquisition Date", "Shares", "Cost (INR crore)",
+    ]  # fmt: skip
     return [dict(zip(header, r, strict=True)) for r in rows[1:] if r[0] is not None]
 
 
 def test_cme_totals_reconcile(tmp_path):
     wb = _generate(tmp_path / "cme.xlsx")
     rows = _holdings(wb)
-
-    assert [r["Issuer"] for r in rows] == [f"Issuer {i:02d}" for i in range(1, 19)]
+    assert [r["Issuer"] for r in rows] == [f"Issuer {i:02d}" for i in range(1, 8)]
     assert not any("tonbo" in str(r["Issuer"]).lower() for r in rows)
-    assert len({r["Industry"] for r in rows}) >= 3
-    assert len({r["Group"] for r in rows}) >= 3
 
-    assert sum(_dec(r["Cost (INR crore)"]) for r in rows) == Decimal("742.00")
-    assert sum(_dec(r["Cost (INR crore)"]) for r in rows if r["Industry"] == DEFENCE) == Decimal("38.00")
+    def total(portfolio=None):
+        return sum(_dec(r["Cost (INR crore)"]) for r in rows if portfolio in (None, r["Portfolio"]))
 
-    lo, hi = date(2026, 4, 1), date(2026, 9, 30)
+    exposure = _items(wb, "Exposure")
+    assert _dec(exposure["Mainboard IPO investments"][0]) == total("Mainboard IPO") == Decimal("1236.00")
+    assert _dec(exposure["SME IPO investments"][0]) == Decimal("0.00")
+    assert _dec(exposure["Direct capital market exposure"][0]) == total() == Decimal("1246.75")
+    assert _dec(exposure["Overall capital market exposure"][0]) == Decimal("960.00")
+    assert exposure["Issuer under review (Tonbo)"] == (0, 0)
+    assert sum(_dec(r["Cost (INR crore)"]) for r in rows if r["Industry"] == DEFENCE) == Decimal("14.00")
 
-    def acq(r) -> date:
-        v = r["Acquisition Date"]
-        assert isinstance(v, datetime)  # real date cells
-        return v.date()
-
-    ipo = [r for r in rows if r["Instrument"] == "Equity – IPO"]
-    in_window = [r for r in ipo if lo <= acq(r) <= hi]
-    assert sum(_dec(r["Cost (INR crore)"]) for r in in_window) == Decimal("212.00")
-    # the filter is genuinely exercised
-    assert len(in_window) < len(ipo)
-    assert any(r["Instrument"] != "Equity – IPO" and lo <= acq(r) <= hi for r in rows)
-    assert sum(_dec(r["Cost (INR crore)"]) for r in ipo) != Decimal("212.00")
-
-    limits = {r[1]: r for r in wb["Limits"].iter_rows(min_row=HEADER_ROW + 1, values_only=True)}
-    assert set(limits) == {"IP/EQ/4.4.2", "IP/EQ/4.4.3", "IP/EQ/4.4.1"}
-    assert wb["Limits"].cell(HEADER_ROW, 1).value == "Limit"
-    assert limits["IP/EQ/4.4.2"][0] == "Annual IPO investments FY2027 YTD"
-    assert (_dec(limits["IP/EQ/4.4.2"][2]), _dec(limits["IP/EQ/4.4.2"][3])) == (Decimal("300.00"), Decimal("212.00"))
-    assert (_dec(limits["IP/EQ/4.4.3"][2]), _dec(limits["IP/EQ/4.4.3"][3])) == (Decimal("1000.00"), Decimal("742.00"))
-    assert limits["IP/EQ/4.4.1"][0] == "Single issuer (Tonbo)"
-    assert (_dec(limits["IP/EQ/4.4.1"][2]), _dec(limits["IP/EQ/4.4.1"][3])) == (Decimal("25.00"), Decimal("0.00"))
-
-    for name in ("Holdings", "Limits", "About"):
+    capital = _items(wb, "Capital")
+    assert {k: _dec(v[0]) for k, v in capital.items()} == {
+        "Net worth": Decimal("12400.00"),
+        "Paid-up capital and reserves": Decimal("12650.00"),
+        "Capital funds (Tier I + Tier II)": Decimal("13900.00"),
+    }
+    for name in ("Holdings", "Capital", "Exposure", "About"):
         assert wb[name]["A1"].value == WATERMARK, name
-
     about = " ".join(str(c.value) for row in wb["About"].iter_rows() for c in row if c.value)
-    assert "SYNTHETIC – FOR PROTOTYPE" in about
-    assert "As on 30-Sep-2026" in about
-    assert "Confidentiality: Confidential" in about
+    assert "As on 30-Sep-2026" in about and "Confidentiality: Confidential" in about
+    assert "Net worth basis:" in about
 
 
 def test_cme_output_is_deterministic(tmp_path):
@@ -91,21 +79,14 @@ def test_cme_output_is_deterministic(tmp_path):
     assert "2026-09-30T00:00:00Z" in core
 
 
-def test_cme_issuer_label_changes_only_the_single_issuer_row(tmp_path):
-    base, other = tmp_path / "t.xlsx", tmp_path / "g.xlsx"
-    _generate(base)
-    subprocess.run(
-        [sys.executable, str(SCRIPT), "--issuer-label", "Govindah", "--out", str(other)],
-        check=True, cwd=REPO_ROOT,
-    )  # fmt: skip
-    a, b = openpyxl.load_workbook(base), openpyxl.load_workbook(other)
-    rows_a = list(a["Limits"].iter_rows(values_only=True))
-    rows_b = list(b["Limits"].iter_rows(values_only=True))
+def test_cme_issuer_label_changes_only_the_issuer_row(tmp_path):
+    a = _generate(tmp_path / "t.xlsx")
+    b = _generate(tmp_path / "g.xlsx", "--issuer-label", "Govindah")
+    rows_a = list(a["Exposure"].iter_rows(values_only=True))
+    rows_b = list(b["Exposure"].iter_rows(values_only=True))
     diff = [(x, y) for x, y in zip(rows_a, rows_b, strict=True) if x != y]
-    assert diff == [(("Single issuer (Tonbo)", "IP/EQ/4.4.1", 25, 0),
-                     ("Single issuer (Govindah)", "IP/EQ/4.4.1", 25, 0))]  # fmt: skip
+    assert diff == [(("Issuer under review (Tonbo)", 0, 0), ("Issuer under review (Govindah)", 0, 0))]
     assert _holdings(a) == _holdings(b)
-    assert b["Limits"]["A1"].value == WATERMARK
 
 
 def test_cme_issuer_label_rejects_odd_names(tmp_path):

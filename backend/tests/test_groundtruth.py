@@ -179,7 +179,7 @@ def test_load_rejects_non_mapping(tmp_path):
 
 def test_repo_gold_is_hand_verified():
     gt = load_ground_truth(REPO / "data/cases/tonbo/ground_truth.yaml", case="tonbo")
-    assert len(gt.scorable()) == len(gt.entries) == 148
+    assert len(gt.scorable()) == len(gt.entries) == 152
 
 
 @pytest.mark.parametrize("value", ["20261015", "2026-W42-4", "2026-10-15T00:00"])

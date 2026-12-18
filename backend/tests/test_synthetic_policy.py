@@ -30,7 +30,7 @@ def test_policy_is_scanned_and_ocr_recovers_clauses(tmp_path):
         cwd=REPO_ROOT,
     )
     doc = pymupdf.open(out)
-    assert 12 <= doc.page_count <= 14
+    assert 8 <= doc.page_count <= 14
     texts = []
     for i, page in enumerate(doc):
         assert len(page.get_text().strip()) == 0
@@ -38,5 +38,5 @@ def test_policy_is_scanned_and_ocr_recovers_clauses(tmp_path):
         page.get_pixmap(dpi=200).save(png)
         texts.append(ocr_image(png, langs="eng").text)
     flat = re.sub(r"\s+", " ", " ".join(texts))
-    for needle in ("IP/EQ/4.2.1", "2,000", "50", "Version 3.2", "SYNTHETIC"):
+    for needle in ("IP/EQ/4.2.1", "2000", "50", "Version 4.0", "SYNTHETIC"):
         assert needle in flat, needle

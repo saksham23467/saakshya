@@ -88,7 +88,7 @@ def test_allowed_facts_excludes_confidential():
     a = analysis(bid="10")
     allowed = allowed_facts(SECTIONS["Compliance Status"], a)
     assert not any(k.startswith("rule:") for k in allowed)
-    for bad in ("metric:industry_exposure_after_bid", "metric:industry_headroom",
+    for bad in ("metric:industry_exposure_after_allotment", "metric:industry_headroom",
                 "metric:bank_holding_pct", "metric:policy_conclusion"):
         assert bad not in allowed
     assert "field:rating.rating" in allowed

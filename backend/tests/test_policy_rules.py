@@ -30,13 +30,16 @@ def test_repo_rules_load_with_all_clauses_and_limits():
     for want in [*CLAUSES, "IP/EQ/4.3.1", "IP/EQ/5.1.1"]:
         assert want in ids
     assert {r.id for r in rs.rules if r.kind == "limit"} == {
-        "IP/EQ/4.4.1",
-        "IP/EQ/4.4.2",
-        "IP/EQ/4.4.3",
-    }
-    assert rs.version == "3.2" and str(rs.effective_date) == "2026-04-01"
-    assert rs.signed_off_by == "silverbolt08" and str(rs.signed_off_at) == "2026-12-18"
+        "IP/EQ/4.4.1", "IP/EQ/4.4.2", "IP/EQ/4.4.3", "IP/EQ/4.4.4", "IP/EQ/4.4.5",
+        "IP/EQ/4.4.6", "IP/EQ/4.4.7", "IP/EQ/6.1.1",
+    }  # fmt: skip
+    assert rs.version == "4.0" and str(rs.effective_date) == "2026-04-01"
+    # rewritten to the Bank's real rules: a person must sign the new version off again
+    assert rs.signed_off_by is None and rs.signed_off_at is None
     assert (CASE / rs.source_path).is_file()
+    assert all(r.policy_ref for r in rs.rules)
+    sme = {r.id for r in rs.rules if r.applies_to == ["sme"]}
+    assert sme == {"IP/EQ/6.1.1", "IP/EQ/6.1.2", "IP/EQ/6.1.3", "IP/EQ/6.1.4"}
 
 
 def test_thresholds_match_policy_text():
@@ -46,9 +49,17 @@ def test_thresholds_match_policy_text():
     assert by["IP/EQ/4.2.4"].threshold == "10"
     assert by["IP/EQ/4.2.5"].threshold == "1" and by["IP/EQ/4.2.5"].comparator == "<"
     assert by["IP/EQ/4.3.1"].threshold == "50" and by["IP/EQ/4.3.1"].comparator == "<="
-    assert by["IP/EQ/4.4.1"].threshold == "25"
-    assert by["IP/EQ/4.4.2"].threshold == "300"
-    assert by["IP/EQ/4.4.3"].threshold == "1000"
+    # internal limits are percentages of net worth, regulatory ones of capital (the real policy)
+    for rid, pct, limit in (("IP/EQ/4.4.1", "10", "single_ipo_limit"),
+                            ("IP/EQ/4.4.2", "15", "aggregate_ipo_limit"),
+                            ("IP/EQ/4.4.3", "20", "direct_cme_limit"),
+                            ("IP/EQ/4.4.4", "40", "overall_cme_limit"),
+                            ("IP/EQ/6.1.1", "1.5", "sme_ipo_limit")):  # fmt: skip
+        assert by[rid].threshold == pct and by[rid].limit == f"metric.{limit}"
+        assert by[rid].threshold_unit == "percent"
+    assert by["IP/EQ/4.2.3"].years == 3 and by["IP/EQ/4.2.3"].years_tech_led == 2
+    assert by["IP/EQ/6.1.2"].years == 2
+    assert by["IP/EQ/6.1.3"].threshold == "20" and by["IP/EQ/6.1.4"].threshold == "5"
     for r in by.values():
         if r.threshold:
             assert r.threshold.replace(",", "") in r.clause_text.replace(",", "")
@@ -60,7 +71,9 @@ def test_judgement_calls_and_stop_loss():
     by = {r.id: r for r in _load().rules}
     assert {"no rating", "rating licence not cleared"} <= set(by["IP/EQ/4.2.1"].manual_review_when)
     assert by["IP/EQ/4.2.1"].judgement_call
-    assert "interim" in (by["IP/EQ/4.2.3"].judgement_call or "").lower()
+    assert "stub period" in (by["IP/EQ/4.2.3"].judgement_call or "").lower()
+    assert "technology-led" in (by["IP/EQ/4.2.3"].judgement_call or "")
+    assert by["IP/EQ/4.5.1"].comparator == "attested" and by["IP/EQ/4.5.1"].judgement_call
     assert by["IP/EQ/5.1.1"].comparator == "monitor"
     assert by["IP/EQ/5.1.1"].status == "CONDITIONAL"
     assert by["IP/EQ/5.1.1"].conditional_when
@@ -115,18 +128,17 @@ def test_threshold_must_be_decimal(tmp_path):
 def test_manual_review_triggers_and_notes():
     by = {r.id: r for r in _load().rules}
     assert any("existing holding" in m for m in by["IP/EQ/4.2.5"].manual_review_when)
-    assert any("post-issue paid-up" in m for m in by["IP/EQ/4.2.5"].manual_review_when)
     assert any("older than 12 months" in m for m in by["IP/EQ/4.2.1"].manual_review_when)
-    assert any("fewer than three" in m for m in by["IP/EQ/4.2.3"].manual_review_when)
-    assert any("group exposure" in m for m in by["IP/EQ/4.3.1"].manual_review_when)
-    assert "10%" in (by["IP/EQ/4.3.1"].notes or "")
+    assert any("fewer complete" in m for m in by["IP/EQ/4.2.3"].manual_review_when)
+    assert any("industry mapping" in m for m in by["IP/EQ/4.3.1"].manual_review_when)
+    assert "expected allotment" in (by["IP/EQ/4.3.1"].notes or "")
 
 
 def test_measures_load_and_unknown_measure_rejected(tmp_path):
     by = {r.id: r for r in _load().rules}
-    assert by["IP/EQ/4.3.1"].measure == "metric.industry_exposure_after_bid"
+    assert by["IP/EQ/4.3.1"].measure == "metric.industry_exposure_after_allotment"
     assert by["IP/EQ/4.2.1"].measure == "rating.rating"
-    assert all(r.measure for r in by.values())
+    assert all(r.measure for r in by.values() if r.comparator != "attested")
 
     for bad in ("metric.no_such_metric", "financial.no_such_field"):
 

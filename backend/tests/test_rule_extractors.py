@@ -376,7 +376,52 @@ def test_registry():
         "restated_summary",
         "offer_dates",
         "price_range",
+        "exchange_sheet",
+        "anchor_letter",
+        "offer_reservations",
+        "incorporation",
+        "business_profile",
+        "rating_rationale",
     }
+
+
+def test_exchange_sheet_reads_max_qib_bid(session, case):
+    text = (
+        "Max Bid quantity (Post-Anchor) Category Max Quantity* Max Value* "
+        "QIB 85,12,014 Equity shares Rs. 5,95,84,09,800"
+    )
+    d = _doc(session, case, [_lines([text])], doc_type=DocType.exchange_filing)
+    got = _by(RULE_EXTRACTORS["exchange_sheet"](session, case.id, d, catalog=CATALOG))
+    assert got[("issue.max_bid_qty_qib", None)].value == "8512014"
+    _check_evidence(session, list(got.values()))
+
+
+def test_anchor_letter_reads_mutual_fund_counts(session, case):
+    lines = [
+        "21,05,565 Equity Shares (i.e. 57.72% of the total allocation to",
+        "Anchor Investors) were allocated to 12 domestic Mutual Funds",
+        "applied through a total of 25 schemes.",
+    ]
+    d = _doc(session, case, [_lines(lines)], doc_type=DocType.anchor_filing)
+    got = _by(RULE_EXTRACTORS["anchor_letter"](session, case.id, d, catalog=CATALOG))
+    assert got[("anchor.anchor_mf_count", None)].value == "12"
+    assert got[("anchor.anchor_mf_scheme_count", None)].value == "25"
+    _check_evidence(session, list(got.values()))
+
+
+def test_rating_rationale_reads_rating_and_date(session, case):
+    lines = [
+        "Rating Rationale August 14, 2026 | Mumbai",
+        "Long Term Rating Crisil BBB+/Stable (Assigned)",
+        "Crisil Ratings Limited",
+    ]
+    d = _doc(session, case, [_lines(lines)], doc_type=DocType.rating_rationale)
+    got = _by(RULE_EXTRACTORS["rating_rationale"](session, case.id, d, catalog=CATALOG))
+    assert got[("rating.rating", None)].value == "BBB+"
+    assert got[("rating.rating_outlook", None)].value == "Stable"
+    assert got[("rating.rating_agency", None)].value == "Crisil Ratings Limited"
+    assert got[("rating.rating_date", None)].value == "2026-08-14"
+    _check_evidence(session, list(got.values()))
 
 
 # --- real data ---------------------------------------------------------------------------
@@ -488,6 +533,55 @@ def test_price_range_from_an_exchange_sheet(session, case):
     assert got == {"issue.price_band_lower": "665", "issue.price_band_upper": "700"}
     assert all(c.extractor == "rule:price_range" for c in cands)
     assert "price_range" in RULE_EXTRACTORS
+
+
+def test_offer_reservations_read_the_net_offer_split(session, case):
+    from saakshya.extract.rules import offer_reservations
+
+    page = _lines([
+        "Not more than 50% of the Net Offer shall be available for allocation to QIBs.",
+        "not less than 15% of the Net Offer shall be available for allocation to Non-Institutional Investors",
+        "not less than 35% of the Net Offer shall be available for allocation to Retail Individual Investors",
+        "up to 5% of the Net QIB Portion shall be available for allocation to Mutual Funds",
+    ])
+    d = _doc(session, case, [page])
+    got = {c.field_id: c.value for c in offer_reservations(session, case.id, d, catalog=CATALOG)}
+    assert got == {
+        "issue.qib_reservation_pct": "50",
+        "issue.nii_reservation_pct": "15",
+        "issue.retail_reservation_pct": "35",
+    }
+    _check_evidence(session, offer_reservations(session, case.id, d, catalog=CATALOG))
+
+
+def test_incorporation_takes_the_original_certificate_only(session, case):
+    from saakshya.extract.rules import incorporation
+
+    page = _lines([
+        "Our Company was originally incorporated as \"Sarnoff Innovative Technologies Private Limited\" as a private",
+        "limited company under the Companies Act, 1956, pursuant to a certificate of incorporation dated December 18,",
+        "2003, issued by the Registrar of Companies. The name was later changed pursuant to a certificate of",
+        "incorporation dated August 14, 2008.",
+    ])
+    d = _doc(session, case, [page])
+    got = incorporation(session, case.id, d, catalog=CATALOG)
+    assert [c.value for c in got] == ["2003-12-18"]
+    _check_evidence(session, got)
+
+
+def test_anchor_count_stops_when_the_scheme_table_restarts(session, case):
+    page = _lines([
+        "S. No. Name of the Anchor Investor No. of Equity Shares allocated",
+        "1. SBI MUTUAL FUND 10,000",
+        "2. HDFC MUTUAL FUND 10,000",
+        "3. AXIS MUTUAL FUND 10,000",
+        "1. SBI MUTUAL FUND SCHEME 4,000",
+    ])
+    d = _doc(session, case, [page], doc_type=DocType.anchor_filing)
+    cands = RULE_EXTRACTORS["anchor_letter"](session, case.id, d, catalog=CATALOG)
+    got = _by(cands)
+    assert got[("anchor.anchor_investor_count", None)].value == "3"
+    _check_evidence(session, [got[("anchor.anchor_investor_count", None)]])
 
 
 def test_price_range_ignores_the_rhp_placeholder_and_a_reversed_range(session, case):

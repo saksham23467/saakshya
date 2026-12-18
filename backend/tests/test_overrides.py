@@ -221,7 +221,9 @@ def test_resolve_picks_alternative(db):
     assert all(after[k] != "BLOCKED" for k in blocked), after
     conflicts = session.scalars(select(AnalysisException).where(
         AnalysisException.analysis_id == run2.id, AnalysisException.category == "conflict")).all()  # fmt: skip
-    assert not conflicts
+    # the revenue conflict is resolved; the twin CME statement still disagrees with itself
+    assert all(c.entity_id != REV for c in conflicts)
+    assert any(c.entity_id == "cme_summary" for c in conflicts)
 
 
 def test_resolve_with_own_value_and_citation(db):

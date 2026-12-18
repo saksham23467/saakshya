@@ -37,7 +37,7 @@ def test_default_config_matches_the_yaml():
 
 def test_scorecard_json_and_md_written(analysed_db, tmp_path):
     session, cfg, _case = analysed_db
-    run_analysis(session, "tonbo", bid=Decimal(10), settings=cfg)
+    run_analysis(session, "tonbo", settings=cfg)
     render_outputs(session, "tonbo", provider_name="none", actor="vikram.reviewer", settings=cfg)
     card = sc.build_scorecard(session, cfg, ["tonbo"], determinism=False)
     assert set(card) == {"generated_at", "gold_verified", "cases"}

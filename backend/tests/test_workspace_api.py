@@ -1,5 +1,4 @@
 import re
-from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
@@ -31,7 +30,7 @@ def ws(analysed_db):  # noqa: F811
     for d in (policy, cme):
         session.add(Page(document_id=d.id, page_no=1, width_pt=612, height_pt=792, text="synthetic"))
     session.commit()
-    run_analysis(session, "tonbo", bid=Decimal(10), settings=cfg)
+    run_analysis(session, "tonbo", settings=cfg)
     with TestClient(create_app(cfg)) as client:
         yield client, session, case, {"cme": cme.id, "policy": policy.id}
 
@@ -79,7 +78,7 @@ def test_cases_list(ws):
     login(client, "nina.viewer")
     [c] = client.get("/cases").json()
     assert c["id"] == case.id and c["slug"] == "tonbo"
-    assert c["conclusion"] == "BLOCKED" and c["provisional"] is False
+    assert c["conclusion"] == "BLOCKED" and c["provisional"] is True
     assert c["latest_analysis_id"].endswith("-analysis")
     assert c["latest_version"] is None and c["latest_state"] is None
     assert c["as_of"].endswith("+00:00") and c["lifecycle_stage"] == "post_anchor"
@@ -151,7 +150,7 @@ def test_amounts_are_strings(ws):
         assert floats == [], (path, floats[:3])
     ms = client.get("/cases/tonbo/metrics").json()
     by = {(m["metric_id"], m["period"]): m for m in ms}
-    exp = by[("issuer_exposure_after_bid", None)]
+    exp = by[("industry_exposure_after_allotment", None)]
     assert exp["status"] in ("OK", "REVIEW") and isinstance(exp["result"], str)
     assert {"ref", "value", "status", "source"} <= set(exp["inputs"][0])
 
@@ -163,14 +162,14 @@ def test_viewer_policy_masked_reviewer_full(ws):
     assert r.status_code == 200
     text = r.text
     assert MASKED_TEXT in text.replace("\\u2013", "\u2013")
-    for bad in ("38 + bid", "742", "212", "headroom"):
+    for bad in ("14 + allotment", "1236", "12400", "headroom"):
         assert bad not in text
     assert all(x["threshold"] == MASKED_TEXT for x in r.json()["results"])
     rev = TestClient(client.app)
     login(rev, "vikram.reviewer")
     full = rev.get("/cases/tonbo/policy").json()
     r431 = next(x for x in full["results"] if x["rule_id"] == "IP/EQ/4.3.1")
-    assert any("existing 38 + bid 10 = 48" in reason for reason in r431["reasons"]), r431["reasons"]
+    assert any("existing 14 + allotment 23.80 = 37.80" in reason for reason in r431["reasons"]), r431["reasons"]
 
 
 def test_viewer_metrics_and_exceptions_and_cases_hide_dcm(ws):
@@ -190,7 +189,7 @@ def test_viewer_metrics_and_exceptions_and_cases_hide_dcm(ws):
 def test_viewer_audit_masks_what_if(ws):
     client, _session, _case, _ = ws
     login(client, "asha.analyst")
-    assert client.post("/cases/tonbo/what-if", json={"bid_amount": "15"}).status_code == 200
+    assert client.post("/cases/tonbo/what-if", json={"bid_amount": "595"}).status_code == 200
     v = TestClient(client.app)
     login(v, "nina.viewer")
     events = v.get("/cases/tonbo/audit").json()
@@ -203,7 +202,7 @@ def test_viewer_audit_masks_what_if(ws):
         "ok": True, "checked": len(events), "first_bad_event_id": None,
     }  # fmt: skip
     full = client.get("/cases/tonbo/audit").json()
-    assert next(e for e in full if e["action"] == "policy.what_if")["after"]["bid_amount"] == "15"
+    assert next(e for e in full if e["action"] == "policy.what_if")["after"]["bid_amount"] == "595"
     page = v.get("/cases/tonbo/audit", params={"limit": 2, "offset": 1}).json()
     assert [e["id"] for e in page] == [e["id"] for e in events[1:3]]
     assert v.get("/cases/tonbo/audit", params={"limit": 0}).status_code == 422
@@ -246,10 +245,10 @@ def test_viewer_sees_no_dcm_number_anywhere(ws):
 
     client, *_ = ws
     login(client, "asha.analyst")
-    client.post("/cases/tonbo/what-if", json={"bid_amount": "15"})
+    client.post("/cases/tonbo/what-if", json={"bid_amount": "595", "oversubscription": "10"})
     v = TestClient(client.app)
     login(v, "nina.viewer")
-    pattern = re.compile(r"(?<![\w.\-])(38|48|742|212|10|15|50)(?![\w.\-:])")
+    pattern = re.compile(r"(?<![\w.\-])(14|1236|12400|595|37\.80|50)(?![\w.\-:])")
     for path in ("metrics", "policy", "exceptions", "audit"):
         text = "\n".join(x for x in _walk(v.get(f"/cases/tonbo/{path}").json()) if isinstance(x, str))
         m = pattern.search(text)
@@ -277,7 +276,7 @@ def test_dismissal_reason_and_document_events_masked_for_viewer(ws):
     from saakshya.audit import append_event
 
     client, session, case, ids = ws
-    reason = "accepted: existing 38 + bid 10 = 48 vs limit 50, see CME 742"
+    reason = "accepted: existing 14 + allotment 23.80 = 37.80 vs limit 50, see CME 1236"
     exc = _dismiss(session, reason)
     append_event(session, case_id=case.id, actor="asha.analyst", action="register_document",
                  entity_type="document", entity_id=str(ids["cme"]),
@@ -300,7 +299,7 @@ def test_dismissal_reason_and_document_events_masked_for_viewer(ws):
     full = client.get("/cases/tonbo/audit?limit=1000").json()
     assert next(e for e in full if e["action"] == "register_document")["after"]["file_name"] == "cme_secret.xlsx"
     # sweep every viewer channel for DCM text
-    forbidden = ("742", "212", "38 + ", "48.00", "bid 10", "cme_secret", "2" * 64, "headroom 2")
+    forbidden = ("1236", "12400", "14 + ", "37.80", "bid 595", "cme_secret", "2" * 64, "headroom 12")
     paths = ["/cases", "/cases/tonbo/summary", "/cases/tonbo/facts", "/cases/tonbo/metrics",
              "/cases/tonbo/policy", "/cases/tonbo/exceptions", "/cases/tonbo/audit?limit=1000",
              f"/cases/tonbo/facts/{REV}?period=FY2026", f"/cases/{case.id}/documents"]  # fmt: skip
@@ -325,9 +324,9 @@ def test_policy_limit_rules_carry_server_utilisation(ws):
     client, *_ = ws
     login(client, "vikram.reviewer")
     full = {x["rule_id"]: x for x in client.get("/cases/tonbo/policy").json()["results"]}
-    assert full["IP/EQ/4.3.1"]["utilisation_pct"] == "96.00"  # (38 + 10) / 50
-    assert full["IP/EQ/4.4.2"]["utilisation_pct"] == "74.00"  # (212 + 10) / 300
-    assert full["IP/EQ/4.4.3"]["utilisation_pct"] == "75.20"  # (742 + 10) / 1000
+    assert full["IP/EQ/4.3.1"]["utilisation_pct"] == "75.60"  # 37.80 / 50
+    assert full["IP/EQ/4.4.2"]["utilisation_pct"] == "98.44"  # 1831 / 1860
+    assert full["IP/EQ/4.4.3"]["utilisation_pct"] == "72.80"  # 1841.75 / 2530
     assert full["IP/EQ/4.4.1"]["kind"] == "limit" and full["IP/EQ/4.3.1"]["kind"] == "check"
     for rid in ("IP/EQ/4.2.1", "IP/EQ/4.2.3", "IP/EQ/5.1.1"):
         assert full[rid]["utilisation_pct"] is None, rid

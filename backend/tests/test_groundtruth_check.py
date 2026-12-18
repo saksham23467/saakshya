@@ -135,7 +135,7 @@ def test_policy_problem_reported_as_not_ok(tmp_path):
     )
     text = (cfg / "policy_rules.yaml").read_text(encoding="utf-8")
     (cfg / "policy_rules.yaml").write_text(
-        text.replace("BBB- or better", "BB or better", 1), "utf-8"
+        text.replace("minimum BBB-", "minimum BB", 1), "utf-8"
     )
     rep = run_check(ROOT / "data" / "cases" / "tonbo", cfg)
     assert not rep.ok
@@ -186,7 +186,7 @@ def test_output_map_errors_visible_when_policy_broken(tmp_path):
     cfg = _cfg_copy(tmp_path)
     text = (cfg / "policy_rules.yaml").read_text(encoding="utf-8")
     (cfg / "policy_rules.yaml").write_text(
-        text.replace("BBB- or better", "BB or better", 1), "utf-8"
+        text.replace("minimum BBB-", "minimum BB", 1), "utf-8"
     )
     om = (cfg / "output_map.yaml").read_text(encoding="utf-8")
     (cfg / "output_map.yaml").write_text(
@@ -210,7 +210,7 @@ def test_unknown_field_ref_in_output_map_makes_report_not_ok(tmp_path):
 
 def test_real_metrics_all_defined():
     rep = run_check(ROOT / "data" / "cases" / "tonbo", ROOT / "config")
-    assert rep.metrics_defined == 32 and rep.unknown_metrics == []
+    assert rep.metrics_defined == 66 and rep.unknown_metrics == []
     assert "policy_conclusion" in rep.metrics  # referenced, but exempt
 
 
@@ -230,7 +230,7 @@ def test_cli_prints_metrics_defined():
     from saakshya.cli import app
 
     res = CliRunner().invoke(app, ["groundtruth", "check", "tonbo"])
-    assert "Metrics: 32 defined" in res.output
+    assert "Metrics: 66 defined" in res.output
 
 
 def _na(field_id, unit):

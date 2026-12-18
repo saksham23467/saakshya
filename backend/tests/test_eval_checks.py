@@ -342,7 +342,7 @@ def test_determinism_fingerprint_ignores_ids_and_times(tmp_path):
 @pytest.fixture
 def resdb(analysed_db):
     session, cfg, _case = analysed_db
-    run_analysis(session, "tonbo", bid=Decimal(10), settings=cfg)
+    run_analysis(session, "tonbo", settings=cfg)
     return session, cfg
 
 
@@ -367,27 +367,27 @@ def test_residency_item_detects_leak(resdb):
 def test_residency_item_detects_a_cme_number_and_synthetic_marker(resdb):
     session, cfg = resdb
     cfg.replay_dir.mkdir(parents=True, exist_ok=True)
-    (cfg.replay_dir / "n.json").write_text(json.dumps({"response": {"value": "742"}}))
+    (cfg.replay_dir / "n.json").write_text(json.dumps({"response": {"value": "1236"}}))
     (cfg.replay_dir / "s.json").write_text(json.dumps({"response": {"t": "SYNTHETIC \u2013 FOR PROTOTYPE"}}))
     it = residency_item(session, "tonbo", cfg)
     assert it.status == "fail" and "n.json" in it.detail and "s.json" in it.detail
     assert "742" not in it.detail  # the detail is served to viewers: never the number itself
     assert "a CME holding/limit value" in it.detail
     # a number that is not a string value, and a key, are not leaks
-    (cfg.replay_dir / "n.json").write_text(json.dumps({"742": 742}))
+    (cfg.replay_dir / "n.json").write_text(json.dumps({"1236": 1236}))
     (cfg.replay_dir / "s.json").unlink()
     assert residency_item(session, "tonbo", cfg).status == "pass"
 
 
 def test_residency_item_ignores_a_cme_sized_count_read_from_a_public_page(resdb):
-    """Tonbo's anchor letter lists 38 anchor investors; 38 is also a synthetic CME holding.
-    The CME holds crore amounts only, so an answer for a count field cannot carry one."""
+    """A count field may equal a CME crore figure; the CME holds crore amounts only, so an
+    answer for a count field cannot carry one."""
     session, cfg = resdb
     cfg.replay_dir.mkdir(parents=True, exist_ok=True)
-    item = {"field_id": "anchor.anchor_investor_count", "value_as_written": "38"}
+    item = {"field_id": "anchor.anchor_investor_count", "value_as_written": "14"}
     (cfg.replay_dir / "a.json").write_text(json.dumps({"response": {"items": [item]}}))
     assert residency_item(session, "tonbo", cfg).status == "pass"
-    item = {"field_id": "issue.total_issue_size_at_upper", "value_as_written": "742"}  # a crore amount
+    item = {"field_id": "issue.total_issue_size_at_upper", "value_as_written": "1236"}  # a crore amount
     (cfg.replay_dir / "a.json").write_text(json.dumps({"response": {"items": [item]}}))
     assert residency_item(session, "tonbo", cfg).status == "fail"
 

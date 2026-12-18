@@ -35,11 +35,13 @@ TU = {
 }
 
 
-def run(facts, *, cme=None, bid=None, thresholds=None, ids=None, labels=None, tu=None):
+def run(facts, *, cme=None, bid=None, thresholds=None, ids=None, labels=None, tu=None, over=None,
+        gmp=None):
     specs = [s for s in SPECS if ids is None or s.id in ids]
+    assumptions = {k: v for k, v in (("oversubscription", over), ("gmp", gmp)) if v is not None}
     out = compute_metrics(
         specs, facts, PERIODS, cme=cme, bid=bid, thresholds=thresholds or {}, doc_labels=labels,
-        threshold_units=tu,
+        threshold_units=tu, assumptions=assumptions,
     )
     return {(r.metric_id, r.period): r for r in out}
 
@@ -54,8 +56,8 @@ FY24 = [
 ]
 
 
-def test_all_32_metrics_load():
-    assert len(SPECS) == 32
+def test_all_metrics_load():
+    assert len(SPECS) == 66
     assert "policy_conclusion" not in {s.id for s in SPECS}
 
 
@@ -219,22 +221,64 @@ def test_refused_input_gives_missing_input_downstream():
     assert r2[("mcap_to_sales_at_upper", None)].status == "REFUSED"
 
 
-def test_demo_industry_exposure():
+TONBO_ISSUE = [
+    fact("issue.price_band_upper", None, "700"),
+    fact("issue.price_band_lower", None, "665"),
+    fact("issue.total_issue_shares", None, "12174046"),
+    fact("issue.employee_reservation", None, "14000"),
+    fact("issue.employee_discount", None, "65"),
+    fact("issue.bid_lot", None, "21"),
+    fact("issue.face_value", None, "2"),
+    fact("issue.post_issue_share_capital", None, "57282100"),
+    fact("anchor.anchor_portion_shares", None, "3648013"),
+    fact("financial.pat", "FY2026", "50.88"),
+]
+
+
+def test_tonbo_sizing_reproduces_the_banks_working():
+    """Every figure the use-case owner's working and note print for Tonbo at Rs 595 Cr, 25x."""
+    th = {"IP/EQ/4.2.5": Decimal(1), "IP/EQ/4.3.1": Decimal(50), "IP/EQ/5.1.1": Decimal(5)}
+    tu = {"IP/EQ/4.2.5": Unit.percent, "IP/EQ/4.3.1": Unit.INR_crore, "IP/EQ/5.1.1": Unit.INR_per_share}
+    r = run(TONBO_ISSUE, bid=Decimal(595), over=Decimal(25), gmp=Decimal(495), thresholds=th, tu=tu,
+            cme={"issuer_existing_shares": Decimal(0), "industry_exposure_existing": Decimal(0)})
+    d = {k[0]: v.display for k, v in r.items() if k[1] is None}
+    assert d["issue_size_gross_at_upper"] == "852.18"  # 12,174,046 x 700
+    assert d["issue_size_at_upper"] == "852.09"  # the note's issue size (less 14,000 x 65)
+    assert d["issue_size_at_lower"] == "809.57"
+    assert d["full_book_shares"] == "8512014"  # NSE's post-anchor max QIB bid quantity
+    assert d["full_book_at_upper"] == "595.84"
+    assert d["application_shares"] == "8499981"  # "not exceeding 84,99,981 Equity shares"
+    assert d["expected_allotment_amount"] == "23.80"
+    assert d["expected_allotment_amount_low"] == "11.90"  # at 50x
+    assert d["expected_allotment_shares"] == "339990"  # 16,190 lots of 21
+    assert d["allotment_face_value"] == "0.07"  # FV Rs 6.80 lakh
+    assert d["bank_holding_pct"] == "0.59"
+    assert d["market_cap_at_upper"] == "4009.75"
+    assert d["eps_annualised"] == "8.88"
+    assert (d["pe_post_issue_at_upper"], d["pe_post_issue_at_lower"]) == ("78.81", "74.87")
+    assert d["free_float_pct"] == "21.25"
+    assert d["stop_loss_per_share"] == "35.00" and d["stop_loss_level"] == "665.00"
+    assert d["listing_premium_pct"] == "70.71"
+
+
+def test_industry_exposure_is_on_the_allotment():
     th = {"IP/EQ/4.3.1": Decimal(50)}
-    r = run([], cme={"industry_exposure_existing": Decimal(38)}, bid=Decimal(15), thresholds=th,
-            tu=TU)
-    assert r[("industry_exposure_after_bid", None)].display == "53.00"
-    assert r[("industry_headroom", None)].display == "-3.00"
-    r = run([], cme={"industry_exposure_existing": Decimal(38)}, bid=Decimal(10), thresholds=th, tu=TU)
-    assert r[("industry_exposure_after_bid", None)].display == "48.00"
-    assert r[("industry_headroom", None)].display == "2.00"
+    cme = {"industry_exposure_existing": Decimal(38)}
+    r = run([], cme=cme, bid=Decimal(595), over=Decimal(25), thresholds=th, tu=TU)
+    assert r[("industry_exposure_after_allotment", None)].display == "61.80"
+    assert r[("industry_headroom", None)].display == "-11.80"
+    r = run([], cme=cme, bid=Decimal(240), over=Decimal(25), thresholds=th, tu=TU)
+    assert r[("industry_exposure_after_allotment", None)].display == "47.60"
     assert r[("industry_headroom", None)].status == "OK"
 
 
 def test_no_bid_gives_missing_input():
-    r = run([], cme={"industry_exposure_existing": Decimal(38)}, bid=None)
-    m = r[("industry_exposure_after_bid", None)]
+    r = run([], cme={"industry_exposure_existing": Decimal(38)}, bid=None, over=Decimal(25))
+    m = r[("industry_exposure_after_allotment", None)]
     assert m.status == "MISSING_INPUT" and m.reason == "no proposed bid"
+    r = run([], cme={"industry_exposure_existing": Decimal(38)}, bid=Decimal(10))
+    m = r[("industry_exposure_after_allotment", None)]
+    assert m.status == "MISSING_INPUT" and m.reason == "no oversubscription assumption"
 
 
 def test_stop_loss_from_threshold():
@@ -326,7 +370,7 @@ def test_thresholds_need_units():
 
 
 def test_threshold_unit_mismatch_refused():
-    r = run([], cme={"industry_exposure_existing": Decimal(38)}, bid=Decimal(10),
+    r = run([], cme={"industry_exposure_existing": Decimal(38)}, bid=Decimal(10), over=Decimal(2),
             thresholds={"IP/EQ/4.3.1": Decimal(50)}, tu={"IP/EQ/4.3.1": Unit.percent})  # fmt: skip
     assert r[("industry_headroom", None)].refusal_code == "UNIT_MISMATCH"
 

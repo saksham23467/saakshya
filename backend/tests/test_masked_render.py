@@ -24,13 +24,13 @@ from tests.test_analyse_job import analysed_db, real_cfg  # noqa: F401  (fixture
 from tests.test_policy_engine import SPECS
 from tests.test_working import OMAP, PERIODS, RULES, analysis
 
-# CME inputs (38 industry, 742 equity CME, 212 annual IPO), the bid 10, bid-dependent results
-# (48, 222, 752) and the policy thresholds (50, 25, 300, 1000, 2000)
-DCM_NUMBERS = {38, 742, 212, 10, 48, 222, 752, 50, 25, 300, 1000, 2000}
-_BIG = re.compile(r"(?<![\w.,])(742|212|752|222)(?:\.\d+)?(?![\w])")
+# Twin CME figures (14 industry, 1236 Mainboard, 1246.75 direct, 12400 net worth), the default
+# bid 595, allotment-dependent results and the percent-of-capital limits.
+DCM_NUMBERS = {14, 1236, 12400, 595, 50, 1860, 1240, 2530}
+_BIG = re.compile(r"(?<![\w.,])(1236|12400|1860|1240|2530)(?:\.\d+)?(?![\w])")
 _AMOUNT = re.compile(
-    r"(?:₹\s?|INR\s?|Rs\.?\s?)(38|10|48|50|25|300|1,?000|2,?000)(?:\.\d+)?(?![\d])"
-    r"|(?<![\w.,])(38|10|48|50|25|300|1,?000|2,?000)\.00(?![\d])"
+    r"(?:₹\s?|INR\s?|Rs\.?\s?)(14|595|50)(?:\.\d+)?(?![\d])"
+    r"|(?<![\w.,])(14|595|50)\.00(?![\d])"
 )
 
 
@@ -95,7 +95,7 @@ def test_masked_working_recalcs_and_withholds_dcm_cells(tmp_path):
         report = verify_recalc(paths[name], expected)
         assert report.mismatches == [], (name, report.mismatches[:3])
     full_nums = _numbers(paths["full"])
-    assert {Decimal(38), Decimal(742), Decimal(212), Decimal(10), Decimal(50)} <= full_nums
+    assert {Decimal(14), Decimal(1236), Decimal(12400), Decimal(595), Decimal(50)} <= full_nums
     assert _leaks(paths["internal"]) == []
     text = "\n".join(_strings(paths["internal"]))
     assert MASKED_TEXT in text
@@ -127,8 +127,8 @@ def test_corrected_fact_comment_names_the_reviewer_not_gates(tmp_path):
 def test_masked_note_placeholder_fills_masked():
     masked = mask_analysis(analysis(), SPECS, "internal")
     fl = _Filler(masked, None, None, SPECS)
-    text, _exc, _c = fl.fill("Exposure after bid: {{metric:industry_exposure_after_bid}}.")
-    assert text == f"Exposure after bid: {MASKED_TEXT}."
+    text, _exc, _c = fl.fill("Exposure after allotment: {{metric:industry_exposure_after_allotment}}.")
+    assert text == f"Exposure after allotment: {MASKED_TEXT}."
 
 
 # --- the rendered pack -------------------------------------------------------------------------
@@ -137,7 +137,7 @@ def test_masked_note_placeholder_fills_masked():
 @pytest.fixture
 def rendered(analysed_db):
     session, cfg, case = analysed_db
-    run_analysis(session, "tonbo", bid=Decimal(10), settings=cfg)
+    run_analysis(session, "tonbo", settings=cfg)
     row = render_outputs(session, "tonbo", provider_name="none", settings=cfg)
     return session, cfg, case, row, cfg.storage_dir / "outputs/tonbo/v1"
 
@@ -151,7 +151,7 @@ def test_masked_pack_has_no_dcm_numbers(rendered):
     assert manifest["recalc_internal"]["mismatches"] == 0
     assert manifest["recalc_internal"]["checked"] > 0
     full = _numbers(folder / "IPO_Working_v1.xlsx")
-    assert {Decimal(38), Decimal(742), Decimal(212), Decimal(10)} <= full
+    assert {Decimal(14), Decimal(1236), Decimal(12400), Decimal(595)} <= full
     full_text = "\n".join(_strings(folder / "IC_Note_v1.json"))
     assert MASKED_TEXT not in full_text
     for name in manifest["tiers"]["internal"]:
@@ -169,12 +169,13 @@ def test_masked_pack_has_no_dcm_numbers(rendered):
 def test_note_json_refs(rendered):
     session, _cfg, _c, _row, folder = rendered
     note = json.loads((folder / "IC_Note_v1.json").read_text(encoding="utf-8"))
-    assert isinstance(note["synthetic"], bool) and len(note["sections"]) == 10
+    assert isinstance(note["synthetic"], bool) and len(note["sections"]) == 17
     extracted = [ln for s in note["sections"] for ln in s["lines"] if ln["tag"] == "EXTRACTED"]
     assert extracted
     for ln in extracted:
         assert len(ln["refs"]) == len(ln["citations"]), ln
-        assert ln["fact_ref"] and ln["fact_ref"].startswith("field:"), ln
+        if ln["fact_ref"] is not None:
+            assert ln["fact_ref"].startswith("field:"), ln
         for doc_id, page_no in (r for r in ln["refs"] if r is not None):
             assert session.query(Page).filter_by(document_id=doc_id, page_no=page_no).count() == 1
     assert any(ln["refs"] for ln in extracted)
@@ -191,7 +192,7 @@ def test_masked_recalc_mismatch_refuses_whole_render(analysed_db, monkeypatch):
     from saakshya.pipeline import render_job
 
     session, cfg, _ = analysed_db
-    run_analysis(session, "tonbo", bid=Decimal(10), settings=cfg)
+    run_analysis(session, "tonbo", settings=cfg)
     real = render_job.verify_recalc
     calls = []
 

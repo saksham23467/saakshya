@@ -3,6 +3,7 @@ import pytest
 from docx import Document as Docx
 
 from saakshya.output_map import NOTE_SECTIONS
+from saakshya.render.bank_note import NoteContext
 from saakshya.render.narrative import FALLBACK_TEXT, NarrativeResult, NarrativeSentence
 from saakshya.render.note import (
     Note,
@@ -14,7 +15,7 @@ from saakshya.render.note import (
 )
 from saakshya.render.style import BANNER
 from saakshya.render.working import Lookups
-from tests.test_policy_engine import CATALOG
+from tests.test_policy_engine import CATALOG, RULES
 from tests.test_working import OMAP, SPECS, analysis
 
 SECTIONS = {s.name: s for s in OMAP.note_sections}
@@ -39,6 +40,7 @@ def narratives():
 
 
 def make(a=None, synthetic=True, **kw):
+    kw.setdefault("context", NoteContext(rules=RULES, profile="mainboard"))
     return build_note(
         a or analysis(), OMAP, narratives(), version=2, synthetic=synthetic,
         case_name="Tonbo Imaging", lookups=LK, catalog=CATALOG, specs=SPECS, **kw,
@@ -59,9 +61,11 @@ def test_every_line_tagged():
     n = make()
     for s in n.sections:
         for ln in s.lines:
-            assert ln.tag in {"EXTRACTED", "CALCULATED", "AI_NARRATIVE", "IC"}, (s.name, ln)
+            assert ln.tag in {"EXTRACTED", "CALCULATED", "AI_NARRATIVE", "IC", "TEMPLATE", "EXCEPTION"}, (
+                s.name, ln,
+            )
     tags = {ln.tag for s in n.sections for ln in s.lines}
-    assert {"EXTRACTED", "CALCULATED", "AI_NARRATIVE", "IC"} <= tags
+    assert {"EXTRACTED", "CALCULATED", "AI_NARRATIVE", "IC", "TEMPLATE"} <= tags
 
 
 def test_recommendation_has_no_system_conclusion():
@@ -73,13 +77,15 @@ def test_recommendation_has_no_system_conclusion():
         assert "invest in" not in text and "recommend subscribing" not in text
     ex = [ln for ln in lines(n, "Executive Summary") if "Policy screen" in ln.text]
     assert len(ex) == 1 and ex[0].tag == "CALCULATED"
-    assert ex[0].text == f"Policy screen: {n.conclusion_line.split(': ')[1].split(' ')[0]}"  # signed rules
     assert n.conclusion_line == ex[0].text
+    assert n.conclusion_line.startswith("Policy screen: ")
     from dataclasses import replace
 
     a = analysis()
     unsigned = make(replace(a, policy=replace(a.policy, provisional=True)))
     assert unsigned.conclusion_line.endswith("(provisional \u2013 rules not signed off)")
+    signed = make(replace(a, policy=replace(a.policy, provisional=False)))
+    assert "provisional" not in signed.conclusion_line
 
 
 def test_field_line_citation_and_periods():
@@ -307,10 +313,13 @@ def test_negative_amount_sign_before_rupee():
     from saakshya.render.note import show_value
 
     assert show_value("-17.737", "INR_crore") == "-\u20b917.74 Cr"
+    assert show_value("-17.737", "INR_crore", prospectus=True) == "-\u20b917.737 Cr"
     assert show_value("-5", "INR_per_share") == "-\u20b95.00"
-    assert show_value("17.737", "INR_crore") == "\u20b917.74 Cr"
+    assert show_value("17.737", "INR_crore", prospectus=True) == "\u20b917.737 Cr"
+    assert show_value("4009.747", "INR_crore") == "\u20b94,009.75 Cr"
+    assert show_value("852.09222", "INR_crore") == "\u20b9852.09 Cr"
     pat = next(x for x in lines(bare(analysis()), "Financial Analysis") if x.label == "Profit after tax")
-    assert "Q1FY2027 -\u20b917.74 Cr" in pat.text
+    assert "Q1FY2027 -\u20b917.737 Cr" in pat.text
 
 
 def test_confidential_and_threshold_refs_are_humanised():
@@ -321,7 +330,7 @@ def test_confidential_and_threshold_refs_are_humanised():
                 for raw in ("cme:", "proposal:", "threshold:"):
                     assert raw not in t, (s.name, t)
     cites = [c for ln in lines(n, "Compliance Status") for c in ln.citations]
-    assert any("Industry exposure (CME) + Proposed bid" in c for c in cites), cites
+    assert any("Industry exposure (CME) + Expected allotment" in c for c in cites), cites
     assert any("Policy IP/EQ/5.1.1 threshold" in c for c in cites), cites
 
 
@@ -341,10 +350,10 @@ def test_deterministic_compliance_lines_are_not_ai_narrative():
 
 
 def test_compliance_status_shows_analysed_bid():
-    cs = lines(_compliance_note(analysis(bid="10")), "Compliance Status")
+    cs = lines(_compliance_note(analysis(bid="595")), "Compliance Status")
     bid = [ln for ln in cs if ln.label and ln.label.startswith("Proposed bid")]
     assert len(bid) == 1
-    assert (bid[0].tag, bid[0].label, bid[0].text) == ("CALCULATED", "Proposed bid (as analysed)", "\u20b910.00 Cr")
+    assert (bid[0].tag, bid[0].label, bid[0].text) == ("CALCULATED", "Proposed bid (as analysed)", "\u20b9595.00 Cr")
     assert bid[0].citations == ("analysis input",)
     cs = lines(_compliance_note(analysis(bid=None)), "Compliance Status")
     bid = [ln for ln in cs if ln.label and ln.label.startswith("Proposed bid")]
@@ -353,7 +362,8 @@ def test_compliance_status_shows_analysed_bid():
 
 def test_recommendation_bid_wording():
     rec = lines(bare(analysis()), "Recommendation")
-    assert any(ln.text == "Proposed bid amount: IC to confirm or amend" for ln in rec)
+    assert any("IC to confirm or amend" in ln.text for ln in rec)
+    assert all(ln.tag == "IC" for ln in rec)
 
 
 def test_clean_applied_to_names(tmp_path):
@@ -401,7 +411,11 @@ def test_note_json_refs_are_parallel_to_citations():
             if ref is not None:
                 assert cite.endswith(f"p.{ref[1]}"), (cite, ref)
     calc = [ln for ln in all_lines if ln["tag"] == "CALCULATED" and ln["citations"]]
-    assert calc and all(r is None for ln in calc for r in ln["refs"])
+    assert calc
+    for ln in calc:
+        for cite, ref in zip(ln["citations"], ln["refs"], strict=True):
+            if cite.startswith("Saakshya calculation") or cite == "analysis input":
+                assert ref is None, (cite, ref)
     paged = [ln for ln in all_lines if ln["tag"] == "EXTRACTED" and ln["refs"]]
     assert paged and all(r == [1, int(c.rsplit("p.", 1)[1])] for ln in paged
                          for c, r in zip(ln["citations"], ln["refs"], strict=True))  # fmt: skip

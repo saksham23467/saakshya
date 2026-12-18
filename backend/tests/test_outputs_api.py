@@ -52,8 +52,8 @@ def test_regenerate_replay_miss_falls_back(ws):
     fin = session.scalars(
         select(AuditEvent).where(AuditEvent.action == "analysis.finished").order_by(AuditEvent.id.desc())
     ).first()
-    assert json.loads(fin.after_json)["bid_amount"] == "10"  # the latest analysis' bid
-    r = client.post("/cases/tonbo/regenerate", json={"bid_amount": "15"})
+    assert json.loads(fin.after_json)["bid_amount"] == "595"  # the latest analysis' bid
+    r = client.post("/cases/tonbo/regenerate", json={"bid_amount": "595", "oversubscription": "10"})
     assert r.status_code == 201 and r.json()["version"] == 2
     before = _counts(session)
     for bad in ({"bid_amount": "-3"}, {"bid_amount": 15}, {"bid": "15"}):
@@ -121,11 +121,11 @@ def test_file_download_by_tier(ws):
     assert "IPO_Working_v1.xlsx" in listed["files"]
     viewer = client.get("/cases/tonbo/outputs/1/files/IC_Note_v1.json")
     assert viewer.status_code == 200
-    assert b"752.00" not in viewer.content and b"48.00" not in viewer.content
+    assert b"1831.00" not in viewer.content and b"37.80" not in viewer.content
     assert MASKED_TEXT.encode() in viewer.content
     login(client, "vikram.reviewer")
     full = client.get("/cases/tonbo/outputs/1/files/IC_Note_v1.json")
-    assert full.status_code == 200 and b"752.00" in full.content
+    assert full.status_code == 200 and b"1831.00" in full.content
     assert MASKED_TEXT.encode() not in full.content
     masked = client.get("/cases/tonbo/outputs/1/files/IC_Note_v1.json?tier=internal")
     assert masked.content == viewer.content
@@ -157,9 +157,10 @@ def test_diff_endpoint(ws):
     client, _session, _case, _ = ws
     login(client, "vikram.reviewer")
     assert client.post("/cases/tonbo/regenerate", json={}).status_code == 201
-    assert client.post("/cases/tonbo/regenerate", json={"bid_amount": "15"}).status_code == 201
+    assert client.post("/cases/tonbo/regenerate", json={"oversubscription": "10"}).status_code == 201
     d = client.get("/cases/tonbo/diff?from=1&to=2").json()
-    assert d["bid"] == {"before": "10", "after": "15"}
+    assert d["bid"] == {"before": "595", "after": "595"}
+    assert d["oversubscription"] == {"before": "25", "after": "10"}
     login(client, "nina.viewer")
     d = client.get("/cases/tonbo/diff?from=1&to=2").json()
     assert d["bid"] == {"before": MASKED_TEXT, "after": MASKED_TEXT}

@@ -1,7 +1,6 @@
 import dataclasses
 import json
 import re
-from decimal import Decimal
 
 from saakshya.access import (
     MASKED_TEXT,
@@ -22,7 +21,7 @@ CFG = __import__("pathlib").Path(__file__).resolve().parents[2] / "config"
 SPECS = load_metrics(
     CFG / "metrics.yaml", load_field_catalog(CFG / "field_catalog.yaml", CFG / "rhp_sections.yaml")
 )
-DCM_NUMBERS = re.compile(r"(?<![\w.\-])(38|48|742|212|10|50)(?![\w.\-:])")
+DCM_NUMBERS = re.compile(r"(?<![\w.\-])(14|1236|12400|595|37\.80|50)(?![\w.\-:])")
 
 
 def test_masked_text_is_exact():
@@ -41,7 +40,7 @@ def test_tiers_and_clearance():
 def test_dcm_metric_ids():
     ids = dcm_metric_ids(SPECS)
     for want in ("bank_holding_pct", "industry_headroom", "stop_loss_level",
-                 "issuer_exposure_after_bid"):  # fmt: skip
+                 "aggregate_ipo_after_bid", "expected_allotment_amount", "max_permissible_bid"):  # fmt: skip
         assert want in ids
     for not_want in ("ebitda_margin", "market_cap_at_upper"):
         assert not_want not in ids
@@ -59,7 +58,7 @@ def test_dcm_metric_ids_follow_metric_refs_at_depth():
 
 def test_mask_analysis_viewer(analysed_db):  # noqa: F811
     session, cfg, _ = analysed_db
-    run = run_analysis(session, "tonbo", bid=Decimal(10), settings=cfg)
+    run = run_analysis(session, "tonbo", settings=cfg)
     full = load_analysis(session, run.id)
     before = json.dumps(dataclasses.asdict(dataclasses.replace(full, run=None)), default=str)
     assert DCM_NUMBERS.search(before), "the unmasked analysis does hold the DCM numbers"
@@ -97,14 +96,14 @@ def test_mask_analysis_viewer(analysed_db):  # noqa: F811
     assert any(e.message.startswith("IP/EQ/") and " needs manual review \u2013 " in e.message for e in breach)
     assert any(e.message.startswith("conclusion BLOCKED \u2013 ") for e in breach)
     # the input is untouched: the live run row keeps its bid and nothing is dirty
-    assert full.run.bid_amount == "10" and not session.dirty
-    assert session.get(AnalysisRun, run.id).bid_amount == "10"
+    assert full.run.bid_amount == "595" and not session.dirty
+    assert session.get(AnalysisRun, run.id).bid_amount == "595"
     assert full.policy.reasons != (MASKED_TEXT,)
 
 
 def test_mask_analysis_dcm_identity(analysed_db):  # noqa: F811
     session, cfg, _ = analysed_db
-    run = run_analysis(session, "tonbo", bid=Decimal(10), settings=cfg)
+    run = run_analysis(session, "tonbo", settings=cfg)
     full = load_analysis(session, run.id)
     assert mask_analysis(full, SPECS, "dcm_only") is full
 

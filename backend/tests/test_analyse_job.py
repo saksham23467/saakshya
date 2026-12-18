@@ -21,6 +21,7 @@ from saakshya.models import (
     Document,
     FactRow,
     MetricRow,
+    Page,
     PolicyRow,
 )
 from saakshya.pipeline import analyse_job
@@ -53,7 +54,30 @@ def analysed_db(session, real_cfg, tmp_path):
                          source_owner="Bank", confidentiality=Confidentiality.confidential,
                          sha256="1" * 64, storage_path="cme.xlsx",
                          parse_status=ParseStatus.parsed, hierarchy_rank=4))  # fmt: skip
+    page = session.scalar(select(Page).where(Page.document_id == rhp.id, Page.page_no == 1))
+    extra = (
+        " Price Range Rs. 665 to Rs. 700 per Equity Share."
+        " Lot size 21 Equity shares."
+        " Face value Rs. 2 per Equity Share."
+        " Post-issue paid-up 57,282,100 Equity Shares."
+        " Offer for Sale of up to 12,174,046 Equity Shares."
+    )
+    page.text = (page.text or "") + extra
     _add(session, case, rhp, REV, "FY2026", "362.648", QUOTE)
+    _add(session, case, rhp, "issue.price_band_upper", None, "700",
+         "Price Range Rs. 665 to Rs. 700 per Equity Share", scale="none",
+         extractor="rule:price_range")
+    _add(session, case, rhp, "issue.price_band_lower", None, "665",
+         "Price Range Rs. 665 to Rs. 700 per Equity Share", scale="none",
+         extractor="rule:price_range")
+    _add(session, case, rhp, "issue.bid_lot", None, "21", "Lot size 21 Equity shares",
+         scale="none", extractor="rule:the_offer")
+    _add(session, case, rhp, "issue.face_value", None, "2", "Face value Rs. 2 per Equity Share",
+         scale="none", extractor="rule:the_offer")
+    _add(session, case, rhp, "issue.post_issue_share_capital", None, "57282100",
+         "Post-issue paid-up 57,282,100 Equity Shares", scale="none", extractor="rule:capital_structure")
+    _add(session, case, rhp, "issue.total_issue_shares", None, "12174046",
+         "Offer for Sale of up to 12,174,046 Equity Shares", scale="none", extractor="rule:the_offer")
     append_event(session, case_id=case.id, actor="system", action="extraction.run_finished",
                  entity_type="extraction_run", entity_id="run1", after={})  # fmt: skip
     session.commit()
@@ -70,7 +94,7 @@ def test_run_analysis_persists_and_audits(analysed_db):
     assert session.scalar(select(func.count()).select_from(AnalysisRun)) == 1
     for model in (FactRow, MetricRow, PolicyRow, AnalysisException):
         assert session.scalar(select(func.count()).select_from(model)) > 0, model
-    assert run.extraction_run_id == "run1" and run.conclusion == "BLOCKED" and not run.provisional
+    assert run.extraction_run_id == "run1" and run.conclusion == "BLOCKED" and run.provisional
     actions = [e.action for e in session.scalars(select(AuditEvent).order_by(AuditEvent.id))]
     assert actions.index("analysis.started") < actions.index("analysis.finished")
     fin = _audit(session, "analysis.finished")[0]

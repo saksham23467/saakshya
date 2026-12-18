@@ -9,12 +9,13 @@ from saakshya.analyse.cme import CmeInputs, cme_values
 from saakshya.analyse.facts import Fact
 from saakshya.analyse.metrics import load_metrics
 from saakshya.analyse.policy import (
+    Attestation,
     CaseAnalysisConfig,
     analyse_policy,
     load_case_config,
 )
 from saakshya.catalog import load_field_catalog
-from saakshya.domain import Unit
+from saakshya.domain import IssueProfile, Unit
 from saakshya.policy.rules import load_policy_rules
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,17 +32,19 @@ CFG = CaseAnalysisConfig(
     industry_mapping_confirmed_by="Risk Management (synthetic)",
     rating_licence_cleared=False,
     offer_structure="ofs_only",
+    attestations={"IP/EQ/4.5.1": Attestation(by="Risk (test)", at=date(2026, 10, 1), note="checked")},
 )
 CME = CmeInputs(
     as_on=date(2026, 9, 30),
-    issuer_existing_holding=Decimal(0),
-    issuer_utilised=Decimal(0),
-    industry_exposure_existing=Decimal(38),
-    annual_ipo_utilised=Decimal(212),
-    equity_cme_utilised=Decimal(742),
-    limits={"IP/EQ/4.4.2": Decimal(300), "IP/EQ/4.4.3": Decimal(1000), "IP/EQ/4.4.1": Decimal(25)},
-    confirmed={"issuer_existing_holding": True},
-)
+    values={
+        "bank_net_worth": Decimal(12400), "capital_and_reserves": Decimal(12650),
+        "capital_funds": Decimal(13900), "mainboard_ipo_exposure": Decimal(1236),
+        "sme_ipo_exposure": Decimal(0), "direct_cme_exposure": Decimal("1246.75"),
+        "overall_cme_exposure": Decimal(1980), "issuer_existing_shares": Decimal(0),
+        "industry_exposure_existing": Decimal(14),
+    },
+    confirmed={"issuer_existing_shares": True},
+)  # fmt: skip
 
 
 def fact(fid, period, value, status="OK", basis="auto"):
@@ -56,7 +59,14 @@ def fact(fid, period, value, status="OK", basis="auto"):
 def base_facts(over=None):
     fs = {
         ("issue.price_band_upper", None): "500",
+        ("issue.price_band_lower", None): "475",
         ("issue.post_issue_share_capital", None): "50000000",
+        ("issue.post_issue_share_capital_value", None): "10",
+        ("issue.total_issue_shares", None): "10000000",
+        ("issue.employee_reservation", None): "0",
+        ("issue.bid_lot", None): "20",
+        ("issue.face_value", None): "2",
+        ("anchor.anchor_portion_shares", None): "3000000",
         ("issuer.promoter_group_holding_post_issue", None): "60",
         ("rating.rating", None): "BBB+",
         ("rating.rating_outlook", None): "Stable",
@@ -76,10 +86,13 @@ def base_facts(over=None):
     ]
 
 
-def run(facts=None, bid="10", cme=CME, cfg=CFG, rules=RULES, as_of=AS_OF):
+def run(facts=None, bid="595", cme=CME, cfg=CFG, rules=RULES, as_of=AS_OF, over="25",
+        profile=IssueProfile.mainboard):
     return analyse_policy(
         rules, SPECS, facts if facts is not None else base_facts(), PERIODS, cme,
         None if bid is None else Decimal(bid), cfg, as_of,
+        assumptions=None if over is None else {"oversubscription": Decimal(over)},
+        issue_profile=profile,
     )  # fmt: skip
 
 
@@ -87,17 +100,39 @@ def by(rep):
     return {r.rule_id: r for r in rep.results}
 
 
-def test_demo_bid_15_fails_4_3_1():
-    r = by(run(bid="15"))["IP/EQ/4.3.1"]
-    assert r.status == "FAIL"
-    assert "38 + bid 15" in " ".join(r.reasons)
-    assert r.near_limit is False
+def test_industry_cap_is_tested_on_the_allotment_not_the_bid():
+    # 595 / 25 = 23.80 allotted; 14 existing + 23.80 = 37.80 <= 50
+    r = by(run())["IP/EQ/4.3.1"]
+    assert r.status == "PASS" and r.near_limit is False
+    assert r.measure_display == "37.80" and r.threshold == "50"
+    assert "existing 14 + allotment 23.80 = 37.80" in " ".join(r.reasons)
 
 
-def test_demo_bid_10_passes_with_near_limit():
-    r = by(run(bid="10"))["IP/EQ/4.3.1"]
-    assert r.status == "PASS" and r.near_limit is True
-    assert r.measure_display == "48.00" and r.threshold == "50"
+def test_weaker_demand_breaches_the_allotment_caps():
+    # at 10x the same bid is allotted 59.50: over the 50 crore cap and, at 1,19,00,000 / 10
+    # shares, 2.38% of the post-issue capital
+    r = by(run(over="10"))
+    assert r["IP/EQ/4.3.1"].status == "FAIL" and r["IP/EQ/4.3.1"].measure_display == "73.50"
+    assert r["IP/EQ/4.2.5"].status == "FAIL"
+
+
+def test_holding_is_on_whole_lots_of_the_allotment():
+    r = by(run())["IP/EQ/4.2.5"]
+    # 595 crore at 500 = 1,19,00,000 shares; / 25 = 4,76,000 shares = 0.95% of 5 crore shares
+    assert r.status == "PASS" and r.measure_display == "0.95"
+
+
+def test_limits_are_percentages_of_net_worth_and_capital():
+    r = by(run())
+    assert r["IP/EQ/4.4.1"].threshold == "1240.00"  # 10% of 12,400
+    agg = r["IP/EQ/4.4.2"]
+    assert agg.threshold == "1860.00" and agg.measure_display == "1831.00"
+    assert agg.status == "PASS" and agg.near_limit is True  # 29 of headroom < 186
+    assert r["IP/EQ/4.4.3"].threshold == "2530.00" and r["IP/EQ/4.4.4"].threshold == "5060.00"
+    assert r["IP/EQ/4.4.6"].threshold == "1390.00" and r["IP/EQ/4.4.7"].threshold == "2085.00"
+    assert r["IP/EQ/4.4.5"].status == "PASS"  # 4,76,000 x 2 = 0.0952 crore <= 3 crore
+    over = by(run(bid="640"))["IP/EQ/4.4.2"]
+    assert over.status == "FAIL" and "exceeds the limit of 1860.00 crore" in over.reasons[0]
 
 
 def test_missing_input_manual_review():
@@ -169,7 +204,7 @@ def test_rating_missing_or_unparseable_reviews():
 def test_stop_loss_conditional():
     r = by(run())["IP/EQ/5.1.1"]
     assert r.status == "CONDITIONAL"
-    assert r.measure_display == "475.00"  # 500 * (1 - 5/100)
+    assert r.measure_display == "25.00"  # 5% of 500 per share
 
 
 def test_unconfirmed_industry_mapping():
@@ -177,19 +212,49 @@ def test_unconfirmed_industry_mapping():
     assert by(run(cfg=cfg))["IP/EQ/4.3.1"].status == "MANUAL_REVIEW"
 
 
-def test_cme_limit_mismatch():
-    cme = replace(CME, limits={**CME.limits, "IP/EQ/4.4.2": Decimal(250)})
-    r = by(run(cme=cme))["IP/EQ/4.4.2"]
-    assert r.status == "MANUAL_REVIEW"
-    assert "CME limit differs from policy" in " ".join(r.reasons)
+def test_missing_net_worth_blocks_the_limit():
+    cme = replace(CME, values={k: v for k, v in CME.values.items() if k != "bank_net_worth"})
+    r = by(run(cme=cme))["IP/EQ/4.4.1"]
+    assert r.status == "MANUAL_REVIEW" and "bank_net_worth" in " ".join(r.reasons)
 
 
 def test_unconfirmed_issuer_holding_blocks_4_2_5():
-    cme = replace(CME, issuer_existing_holding=None, confirmed={"issuer_existing_holding": False})
+    cme = replace(CME, confirmed={"issuer_existing_shares": False})
     r = by(run(cme=cme))["IP/EQ/4.2.5"]
     assert r.status == "MANUAL_REVIEW"
     assert "not confirmed" in " ".join(r.reasons)
-    assert "issuer_existing_holding" not in cme_values(cme)
+    assert "issuer_existing_shares" not in cme_values(cme)
+
+
+def test_no_oversubscription_assumption_blocks_allotment_rules():
+    r = by(run(over=None))
+    assert r["IP/EQ/4.3.1"].status == "MANUAL_REVIEW"
+    assert "no oversubscription assumption" in " ".join(r["IP/EQ/4.3.1"].reasons)
+    assert r["IP/EQ/4.4.1"].status == "PASS"  # the application limit needs no allotment
+
+
+def test_other_conditions_need_an_attestation():
+    assert by(run())["IP/EQ/4.5.1"].status == "PASS"
+    cfg = CFG.model_copy(update={"attestations": {}})
+    r = by(run(cfg=cfg))["IP/EQ/4.5.1"]
+    assert r.status == "MANUAL_REVIEW" and "attestation" in r.reasons[0]
+
+
+def test_tech_led_issuer_needs_two_profitable_years():
+    loss_fy24 = base_facts({("financial.pat", "FY2024"): "-1"})
+    assert by(run(loss_fy24))["IP/EQ/4.2.3"].status == "FAIL"
+    tech = CFG.model_copy(update={"tech_led": True})
+    r = by(run(loss_fy24, cfg=tech))["IP/EQ/4.2.3"]
+    assert r.status == "PASS" and any("technology-led" in x for x in r.reasons)
+
+
+def test_sme_issue_runs_the_sme_rules_only():
+    r = by(run(bid="1", profile=IssueProfile.sme))
+    assert "IP/EQ/4.2.1" not in r and "IP/EQ/4.4.2" not in r
+    assert r["IP/EQ/6.1.3"].status == "PASS"  # 20% free float = 20 >= 20
+    assert r["IP/EQ/6.1.2"].status == "PASS"
+    assert r["IP/EQ/6.1.1"].threshold == "186.00"  # 1.5% of 12,400
+    assert r["IP/EQ/4.4.4"].status == "PASS"  # regulatory limits apply to both
 
 
 def test_effective_date_after_as_of_blocks_all():
@@ -206,23 +271,27 @@ def test_no_bid_blocks_bid_dependent_rules():
 
 def test_conclusion_values():
     cleared = CFG.model_copy(update={"rating_licence_cleared": True})
-    ok = run(bid="10", cfg=cleared)
-    assert ok.conclusion == "CLEAR" and ok.provisional is False  # the repo rules are signed off
+    ok = run(cfg=cleared)
+    assert ok.conclusion == "CLEAR"
+    assert ok.provisional is True  # the rewritten rules await a person's sign-off
     assert {r.status for r in ok.results} <= {"PASS", "CONDITIONAL"}
-    breach = run(bid="15", cfg=cleared)
+    breach = run(cfg=cleared, over="10")
     assert breach.conclusion == "BREACH"
     assert any("IP/EQ/4.3.1 FAIL" in x for x in breach.reasons)
-    blocked = run(bid="15")  # licence not cleared -> 4.2.1 MANUAL_REVIEW, plus the FAIL
+    blocked = run(over="10")  # licence not cleared -> 4.2.1 MANUAL_REVIEW, plus the FAIL
     assert blocked.conclusion == "BLOCKED"
     assert any("IP/EQ/4.3.1 FAIL" in x for x in blocked.reasons)
-    unsigned = RULES.model_copy(update={"signed_off_by": None, "signed_off_at": None})
-    assert run(bid="10", cfg=cleared, rules=unsigned).provisional is True
+    signed = RULES.model_copy(update={"signed_off_by": "someone", "signed_off_at": date(2026, 12, 19)})
+    assert run(cfg=cleared, rules=signed).provisional is False
 
 
 def test_load_case_config():
     c = load_case_config(CASE / "analysis.yaml")
-    assert c.cme_issuer_label == "Tonbo" and c.rating_licence_cleared is False
-    assert c.industry_mapping_confirmed_by
+    assert c.cme_issuer_label == "Tonbo" and c.rating_licence_cleared is True
+    assert c.industry_mapping_confirmed_by and c.tech_led is True
+    assert c.default_bid == Decimal(595) and c.expected_oversubscription == Decimal(25)
+    assert c.gmp is not None and c.gmp.value == Decimal(495)
+    assert "IP/EQ/4.5.1" in c.attestations
 
 
 CLEARED = CFG.model_copy(update={"rating_licence_cleared": True})
@@ -309,8 +378,8 @@ def test_cme_staleness():
     assert by(run())["IP/EQ/4.3.1"].status == "PASS"  # 14 days old
 
 
-def test_bid_exactly_on_limit():
-    r = by(run(bid="12"))["IP/EQ/4.3.1"]
+def test_allotment_exactly_on_the_industry_cap():
+    r = by(run(bid="900"))["IP/EQ/4.3.1"]  # 900 / 25 = 36; 14 + 36 = 50
     assert r.status == "PASS" and r.near_limit is True
     assert r.measure_display == "50.00" and any("headroom 0.00" in x for x in r.reasons)
 
@@ -367,8 +436,8 @@ def test_rating_date_after_as_of_reviews():
 
 def test_possible_issuer_holding_reason_surfaces():
     cme = replace(
-        CME, issuer_existing_holding=None, confirmed={"issuer_existing_holding": False},
-        sources={"issuer_existing_holding": "possible issuer holding: Tonbo Imaging Holdings"},
+        CME, confirmed={"issuer_existing_shares": False},
+        sources={"issuer_existing_shares": "possible issuer holding: Tonbo Imaging Holdings"},
     )  # fmt: skip
     r = by(run(cme=cme))["IP/EQ/4.2.5"]
     assert r.status == "MANUAL_REVIEW"
