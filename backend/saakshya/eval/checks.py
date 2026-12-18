@@ -504,12 +504,7 @@ def _cme_numbers(session: Session, settings: Settings, case: Case) -> set[Decima
     cfg = load_case_config(case_config_path(settings, case.slug))
     cme = read_cme(settings.storage_abs(doc.storage_path), issuer_label=cfg.cme_issuer_label,
                    bank_industry=cfg.bank_industry)  # fmt: skip
-    nums = {
-        getattr(cme, k) for k in (
-            "issuer_existing_holding", "issuer_utilised", "industry_exposure_existing",
-            "annual_ipo_utilised", "equity_cme_utilised",
-        )
-    } | set(cme.limits.values())  # fmt: skip
+    nums = set(cme.values.values()) | {h.cost for h in cme.holdings}
     return {n for n in nums if n is not None}
 
 
@@ -752,11 +747,15 @@ def determinism_item(settings: Settings, slug: str) -> ScoreItem:
                 with factory() as session:
                     latest = latest_analysis(session, slug)
                     bid = Decimal(latest.bid_amount) if latest and latest.bid_amount else None
+                    over = (
+                        Decimal(latest.oversubscription)
+                        if latest and latest.oversubscription else None
+                    )
                 for _ in range(2):
                     with factory() as session:
                         rep = run_extraction(session, scratch, slug, "replay")
                         run_analysis(session, slug, extraction_run=rep.run_id, bid=bid,
-                                     actor="eval", settings=scratch)  # fmt: skip
+                                     oversubscription=over, actor="eval", settings=scratch)  # fmt: skip
                         row = render_outputs(session, slug, provider_name="replay",
                                              actor="eval", settings=scratch)  # fmt: skip
                         version = row.version

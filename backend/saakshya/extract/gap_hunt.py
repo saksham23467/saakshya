@@ -53,7 +53,7 @@ def hunt_gaps(
     case = session.get(Case, case_id)
     if case is None:
         raise ValueError(f"no case {case_id}")
-    applicable = {s.id: s for s in catalog.for_profile(case.issue_profile)}
+    applicable = {s.id: s for s in catalog.for_profile(case.issue_profile) if not s.rule_only}
     wanted: dict[str, list[str | None]] = {}
     for fid, period in missing:
         spec = applicable.get(fid)

@@ -2,7 +2,8 @@
 
 config/output_map.yaml is data, so Phase 3's generators are config-driven. A ref is
 ``field:<id>[@<period>]``, ``metric:<id>``, ``rule:<id>``, ``cme:<id>``, ``proposal:<id>`` or
-``text:<literal>``.
+``text:<literal>``, or ``special:<block>`` (a deterministic block of the Bank's note layout,
+built in `saakshya.render.bank_note`).
 """
 
 import re
@@ -15,26 +16,40 @@ from saakshya.catalog import FieldCatalog
 from saakshya.policy.rules import PolicyRuleSet
 
 WORKING_TABS = [
-    "Summary",
+    "IPO Summary",
+    "Allotment & Sizing",
+    "Limits & Policy Tests",
     "Extracted Data",
     "Financial Analysis",
     "Valuation",
     "Anchor Analysis",
-    "Limits & Policy Tests",
     "Exceptions & Sources",
 ]
+# The order of the Bank's own IC note (memo, executive summary, business, limits and exposure,
+# proposal, policy guidelines, deviation, regulatory limits, recommendation, sign-off).
 NOTE_SECTIONS = [
+    "Memorandum",
     "Executive Summary",
     "Company & Industry Profile",
+    "Strengths",
     "Issue Details",
     "Financial Analysis",
-    "Strengths",
-    "Risks",
     "Valuation",
     "Anchor Assessment",
+    "Limits",
+    "Current Exposure Summary",
+    "Proposal",
     "Compliance Status",
+    "Deviation",
+    "Regulatory Limits",
+    "Risks",
     "Recommendation",
+    "Sign-off",
 ]
+SPECIAL_BLOCKS = {
+    "memo", "exec_table", "limits_table", "exposure_summary", "proposal_wording", "deviation",
+    "anchor_quality",
+}
 _PERIOD_RE = re.compile(r"^(FY\d{4}|Q[1-4]FY\d{4})$")
 _METRIC_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
@@ -75,7 +90,7 @@ class OutputMap(BaseModel):
             raise ValueError(f"working_tabs must be exactly {WORKING_TABS} in order")
         if [s.name for s in self.note_sections] != NOTE_SECTIONS:
             raise ValueError(f"note_sections must be exactly {NOTE_SECTIONS} in order")
-        rec = self.note_sections[-1]
+        rec = next(s for s in self.note_sections if s.name == "Recommendation")
         if rec.narrative_topics:
             raise ValueError("Recommendation must have no narrative_topics (the IC decides)")
         bad = [r for r in rec.verified_facts + rec.calculated_facts if not r.startswith("text:")]
@@ -128,6 +143,9 @@ def _check_ref(
     elif kind == "text":
         if not rest:
             problems.append(f"empty text ref {ref!r}")
+    elif kind == "special":
+        if rest not in SPECIAL_BLOCKS:
+            problems.append(f"unknown special block {ref!r}")
     else:
         problems.append(f"unrecognised ref {ref!r}")
 
@@ -160,6 +178,9 @@ def load_output_map(
                 for i in r.inputs
                 if i.startswith(f"{kind}.")
             }
+        from saakshya.analyse.metrics import PROPOSAL_UNITS
+
+        inputs["proposal"] = (inputs["proposal"] or set()) | set(PROPOSAL_UNITS)
     problems: list[str] = []
     for ref in om.refs():
         _check_ref(ref, catalog, rule_ids, inputs, problems)

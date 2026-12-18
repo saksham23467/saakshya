@@ -1671,3 +1671,51 @@ entries:
     note 44 (p.397) gives net-debt gearing, a different ratio
   verified_by: silverbolt08
   verified_at: 2026-12-18
+- field_id: rating.rating_date
+  value: '2026-08-14'
+  unit: date
+  period: null
+  doc_type: rating_rationale
+  scale: none
+  doc_path: public/rating_rationale.pdf
+  page: 1
+  quote: Rating Rationale August 14, 2026
+  expected_status: found
+  verified_by: silverbolt08
+  verified_at: 2026-12-19
+- field_id: issue.max_bid_qty_qib
+  value: '8512014'
+  unit: shares
+  period: null
+  doc_type: exchange_filing
+  scale: none
+  doc_path: public/nse_post_anchor_parameters.pdf
+  page: 2
+  quote: QIB 85,12,014 Equity shares
+  expected_status: found
+  verified_by: silverbolt08
+  verified_at: 2026-12-19
+- field_id: anchor.anchor_mf_count
+  value: '12'
+  unit: count
+  period: null
+  doc_type: anchor_filing
+  scale: none
+  doc_path: public/anchor_intimation.pdf
+  page: 4
+  quote: allocated to 12 domestic Mutual Funds applied through a total of 25 schemes
+  expected_status: found
+  verified_by: silverbolt08
+  verified_at: 2026-12-19
+- field_id: anchor.anchor_mf_scheme_count
+  value: '25'
+  unit: count
+  period: null
+  doc_type: anchor_filing
+  scale: none
+  doc_path: public/anchor_intimation.pdf
+  page: 4
+  quote: allocated to 12 domestic Mutual Funds applied through a total of 25 schemes
+  expected_status: found
+  verified_by: silverbolt08
+  verified_at: 2026-12-19

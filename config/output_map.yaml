@@ -14,19 +14,118 @@
 # source_sections are rhp_sections.yaml keys used to ground narrative topics.
 # The Recommendation section has no narrative topics and only text: refs: the IC decides.
 working_tabs:
-  - name: "Summary"
+  # Mirrors the Bank's own "IPO Summary" sheet, with every figure sourced or calculated.
+  - name: "IPO Summary"
     rows:
-      - {label: "Legal name of issuer", ref: "field:issuer.legal_name"}
+      - {label: "Company", ref: "field:issuer.legal_name"}
       - {label: "Issue type", ref: "field:issue.issue_type"}
-      - {label: "Price band lower", ref: "field:issue.price_band_lower"}
-      - {label: "Price band upper (cap)", ref: "field:issue.price_band_upper"}
-      - {label: "Total issue size at upper band", ref: "field:issue.total_issue_size_at_upper"}
-      - {label: "Bid/offer opening date", ref: "field:issue.bid_open_date"}
-      - {label: "Bid/offer closing date", ref: "field:issue.bid_close_date"}
-      - {label: "Anchor bidding date", ref: "field:issue.anchor_bid_date"}
+      - {label: "Shares offered", ref: "field:issue.total_issue_shares"}
+      - {label: "Fresh issue (shares)", ref: "field:issue.fresh_issue_shares"}
+      - {label: "Offer for sale (shares)", ref: "field:issue.ofs_shares"}
+      - {label: "Employee reservation (shares)", ref: "field:issue.employee_reservation"}
+      - {label: "Employee discount per share", ref: "field:issue.employee_discount"}
+      - {label: "Issue size at upper band, gross (INR crore)", ref: "metric:issue_size_gross_at_upper"}
+      - {label: "Employee discount (INR crore)", ref: "metric:employee_discount_value"}
+      - {label: "Issue size at upper band, net of employee discount", ref: "metric:issue_size_at_upper"}
+      - {label: "Issue size at lower band", ref: "metric:issue_size_at_lower"}
+      - {label: "Issue size as published (portal or filing)", ref: "field:issue.total_issue_size_at_upper"}
+      - {label: "Issue opening date", ref: "field:issue.bid_open_date"}
+      - {label: "Issue closing date", ref: "field:issue.bid_close_date"}
+      - {label: "Allotment date", ref: "field:issue.allotment_date"}
       - {label: "Listing date", ref: "field:issue.listing_date"}
-      - {label: "Market capitalisation at upper band", ref: "field:issue.market_capitalisation_at_upper"}
+      - {label: "Listing exchanges", ref: "field:issuer.listing_exchanges"}
+      - {label: "Lower band", ref: "field:issue.price_band_lower"}
+      - {label: "Upper band", ref: "field:issue.price_band_upper"}
+      - {label: "Face value", ref: "field:issue.face_value"}
+      - {label: "Lot size", ref: "field:issue.bid_lot"}
+      - {label: "Pre-issue equity shares", ref: "field:issue.pre_issue_share_capital"}
+      - {label: "Post-issue equity shares", ref: "field:issue.post_issue_share_capital"}
+      - {label: "Post-issue share capital (INR crore)", ref: "field:issue.post_issue_share_capital_value"}
+      - {label: "Post-issue market cap at upper band", ref: "metric:market_cap_at_upper"}
+      - {label: "Post-issue market cap at lower band", ref: "metric:market_cap_at_lower"}
+      - {label: "EPS on post-issue shares (latest full year)", ref: "metric:eps_annualised"}
+      - {label: "P/E at upper band (post-issue EPS)", ref: "metric:pe_post_issue_at_upper"}
+      - {label: "P/E at lower band (post-issue EPS)", ref: "metric:pe_post_issue_at_lower"}
+      - {label: "P/E at upper band (RHP diluted EPS)", ref: "metric:pe_at_upper"}
+      - {label: "Price to book at upper band", ref: "metric:pb_at_upper"}
+      - {label: "Free float post issue (%)", ref: "metric:free_float_pct"}
+      - {label: "QIB portion incl. anchor (INR crore)", ref: "metric:qib_portion_at_upper"}
+      - {label: "Anchor book (shares x price)", ref: "metric:anchor_value"}
+      - {label: "Full book: maximum QIB bid (shares)", ref: "metric:full_book_shares"}
+      - {label: "Full book at upper band (INR crore)", ref: "metric:full_book_at_upper"}
+      - {label: "Exchange's maximum QIB bid quantity", ref: "field:issue.max_bid_qty_qib"}
       - {label: "Policy conclusion", ref: "metric:policy_conclusion"}
+  # Mirrors the allotment block of the Bank's "IPO working" sheet: edit the bid or the
+  # oversubscription and every figure below recalculates.
+  - name: "Allotment & Sizing"
+    rows:
+      - {label: "Proposed application (INR crore)", ref: "proposal:bid_amount"}
+      - {label: "Expected QIB oversubscription (times)", ref: "proposal:oversubscription"}
+      - {label: "Shares applied for (whole lots)", ref: "metric:application_shares"}
+      - {label: "Application amount (whole lots)", ref: "metric:application_amount"}
+      - {label: "Expected allotment (INR crore)", ref: "metric:expected_allotment_amount"}
+      - {label: "Expected allotment (shares, whole lots)", ref: "metric:expected_allotment_shares"}
+      - {label: "Expected allotment at face value (INR crore)", ref: "metric:allotment_face_value"}
+      - {label: "Bank holding after allotment (% of post-issue shares)", ref: "metric:bank_holding_pct"}
+      - {label: "Holding headroom to 1% (% points)", ref: "metric:bank_holding_headroom_pct"}
+      - {label: "Existing industry exposure (CME)", ref: "cme:industry_exposure_existing"}
+      - {label: "Industry exposure after allotment", ref: "metric:industry_exposure_after_allotment"}
+      - {label: "Industry headroom to the industry cap", ref: "metric:industry_headroom"}
+      - {label: "Largest bid within the industry cap", ref: "metric:max_bid_industry_cap"}
+      - {label: "Largest bid within the 1% holding cap", ref: "metric:max_bid_holding_cap"}
+      - {label: "Largest permissible bid (all Mainboard limits)", ref: "metric:max_permissible_bid"}
+      - {label: "Grey market premium per share (unofficial, reviewer input)", ref: "proposal:gmp"}
+      - {label: "Indicated listing premium (unofficial)", ref: "metric:listing_premium_pct"}
+      - {label: "Indicated listing price (unofficial)", ref: "metric:expected_listing_price"}
+      - {label: "Indicated gain on the expected allotment (unofficial)", ref: "metric:expected_listing_gain"}
+      - {label: "Stop-loss per share (5% of issue price)", ref: "metric:stop_loss_per_share"}
+      - {label: "Stop-loss price", ref: "metric:stop_loss_level"}
+  - name: "Limits & Policy Tests"
+    rows:
+      - {label: "Eligibility", ref: "text:Investment policy guidelines"}
+      - {label: "IP/EQ/4.2.1 Issuer long-term rating", ref: "rule:IP/EQ/4.2.1"}
+      - {label: "IP/EQ/4.2.2 Post-issue market cap", ref: "rule:IP/EQ/4.2.2"}
+      - {label: "IP/EQ/4.2.3 Profitability", ref: "rule:IP/EQ/4.2.3"}
+      - {label: "IP/EQ/4.2.4 Free float", ref: "rule:IP/EQ/4.2.4"}
+      - {label: "IP/EQ/4.2.5 Bank holding under 1%", ref: "rule:IP/EQ/4.2.5"}
+      - {label: "IP/EQ/4.3.1 Industry or group allotment", ref: "rule:IP/EQ/4.3.1"}
+      - {label: "IP/EQ/4.5.1 Track record, defaulters' list, conflicts", ref: "rule:IP/EQ/4.5.1"}
+      - {label: "IP/EQ/6.1.2 SME profitability", ref: "rule:IP/EQ/6.1.2"}
+      - {label: "IP/EQ/6.1.3 SME free float", ref: "rule:IP/EQ/6.1.3"}
+      - {label: "IP/EQ/6.1.4 SME holding under 5%", ref: "rule:IP/EQ/6.1.4"}
+      - {label: "Internal and regulatory limits", ref: "text:Limit, current exposure, available limit, application"}
+      - {label: "Proposed application (INR crore)", ref: "proposal:bid_amount"}
+      - {label: "Application amount (whole lots)", ref: "metric:application_amount"}
+      - {label: "Bank net worth (CME)", ref: "cme:bank_net_worth"}
+      - {label: "Paid-up capital and reserves (CME)", ref: "cme:capital_and_reserves"}
+      - {label: "Capital funds, Tier I + Tier II (CME)", ref: "cme:capital_funds"}
+      - {label: "IP/EQ/4.4.1 Single IPO limit (10% of net worth)", ref: "metric:single_ipo_limit"}
+      - {label: "IP/EQ/4.4.1 test", ref: "rule:IP/EQ/4.4.1"}
+      - {label: "IP/EQ/4.4.2 Aggregate Mainboard limit (15% of net worth)", ref: "metric:aggregate_ipo_limit"}
+      - {label: "IP/EQ/4.4.2 Current Mainboard IPO exposure (CME)", ref: "cme:mainboard_ipo_exposure"}
+      - {label: "IP/EQ/4.4.2 Exposure after the application", ref: "metric:aggregate_ipo_after_bid"}
+      - {label: "IP/EQ/4.4.2 Remaining headroom", ref: "metric:aggregate_ipo_headroom"}
+      - {label: "IP/EQ/4.4.2 test", ref: "rule:IP/EQ/4.4.2"}
+      - {label: "IP/EQ/6.1.1 SME IPO limit (1.5% of net worth)", ref: "metric:sme_ipo_limit"}
+      - {label: "IP/EQ/6.1.1 Current SME IPO exposure (CME)", ref: "cme:sme_ipo_exposure"}
+      - {label: "IP/EQ/6.1.1 test", ref: "rule:IP/EQ/6.1.1"}
+      - {label: "IP/EQ/4.4.3 Direct capital market limit (20% of capital and reserves)", ref: "metric:direct_cme_limit"}
+      - {label: "IP/EQ/4.4.3 Current direct exposure (CME)", ref: "cme:direct_cme_exposure"}
+      - {label: "IP/EQ/4.4.3 Exposure after the application", ref: "metric:direct_cme_after_bid"}
+      - {label: "IP/EQ/4.4.3 test", ref: "rule:IP/EQ/4.4.3"}
+      - {label: "IP/EQ/4.4.4 Overall capital market limit (40% of capital and reserves)", ref: "metric:overall_cme_limit"}
+      - {label: "IP/EQ/4.4.4 Current overall exposure (CME)", ref: "cme:overall_cme_exposure"}
+      - {label: "IP/EQ/4.4.4 Exposure after the application", ref: "metric:overall_cme_after_bid"}
+      - {label: "IP/EQ/4.4.4 test", ref: "rule:IP/EQ/4.4.4"}
+      - {label: "IP/EQ/4.4.5 Statutory shareholding limit (face value)", ref: "metric:statutory_holding_limit"}
+      - {label: "IP/EQ/4.4.5 Expected allotment at face value", ref: "metric:allotment_face_value"}
+      - {label: "IP/EQ/4.4.5 test", ref: "rule:IP/EQ/4.4.5"}
+      - {label: "IP/EQ/4.4.6 Single borrower limit (10% of capital funds)", ref: "metric:single_borrower_limit"}
+      - {label: "IP/EQ/4.4.6 test", ref: "rule:IP/EQ/4.4.6"}
+      - {label: "IP/EQ/4.4.7 Group borrower limit (15% of capital funds)", ref: "metric:group_borrower_limit"}
+      - {label: "IP/EQ/4.4.7 test", ref: "rule:IP/EQ/4.4.7"}
+      - {label: "IP/EQ/5.1.1 Stop-loss (5% from acquisition price)", ref: "rule:IP/EQ/5.1.1"}
+      - {label: "Stop-loss per share", ref: "metric:stop_loss_per_share"}
   - name: "Extracted Data"
     rows:
       - {label: "Legal name of issuer", ref: "field:issuer.legal_name"}
@@ -134,9 +233,13 @@ working_tabs:
       - {label: "Mutual fund share of anchor", ref: "field:anchor.anchor_mf_share"}
       - {label: "Anchor 50% lock-in end date", ref: "field:anchor.lock_in_50pct_date"}
       - {label: "Anchor remaining lock-in end date", ref: "field:anchor.lock_in_remaining_date"}
+      - {label: "Maximum QIB bid quantity (post-anchor)", ref: "field:issue.max_bid_qty_qib"}
+      - {label: "Domestic mutual funds in the anchor book", ref: "field:anchor.anchor_mf_count"}
+      - {label: "Mutual fund schemes in the anchor book", ref: "field:anchor.anchor_mf_scheme_count"}
       - {label: "Credit rating", ref: "field:rating.rating"}
       - {label: "Rating agency", ref: "field:rating.rating_agency"}
       - {label: "Rating outlook", ref: "field:rating.rating_outlook"}
+      - {label: "Rating rationale date", ref: "field:rating.rating_date"}
   - name: "Financial Analysis"
     rows:
       - {label: "Revenue from operations", ref: "field:financial.revenue_from_operations"}
@@ -161,7 +264,8 @@ working_tabs:
       - {label: "PAT margin", ref: "metric:pat_margin"}
       - {label: "RoNW on average net worth", ref: "metric:ronw_average"}
       - {label: "RoNW on closing net worth", ref: "metric:ronw_closing"}
-      - {label: "RoCE", ref: "metric:roce"}
+      - {label: "RoCE (prospectus)", ref: "field:financial.roce"}
+      - {label: "RoCE (approximation: EBIT / net worth + borrowings)", ref: "metric:roce"}
       - {label: "Debt / equity", ref: "metric:debt_equity"}
       - {label: "Interest coverage", ref: "metric:interest_coverage"}
       - {label: "Receivable days", ref: "metric:receivable_days"}
@@ -186,6 +290,9 @@ working_tabs:
       - {label: "Enterprise value at upper band", ref: "metric:ev_at_upper"}
       - {label: "EV / EBITDA", ref: "metric:ev_ebitda_at_upper"}
       - {label: "Market cap / sales", ref: "metric:mcap_to_sales_at_upper"}
+      - {label: "P/E at upper band (post-issue EPS)", ref: "metric:pe_post_issue_at_upper"}
+      - {label: "P/E at lower band (post-issue EPS)", ref: "metric:pe_post_issue_at_lower"}
+      - {label: "P/E premium to industry average", ref: "metric:pe_premium_to_industry"}
   - name: "Anchor Analysis"
     rows:
       - {label: "Anchor portion (shares)", ref: "field:anchor.anchor_portion_shares"}
@@ -193,51 +300,14 @@ working_tabs:
       - {label: "Anchor amount raised", ref: "field:anchor.anchor_amount"}
       - {label: "Number of anchor investors", ref: "field:anchor.anchor_investor_count"}
       - {label: "Mutual fund share of anchor", ref: "field:anchor.anchor_mf_share"}
+      - {label: "Domestic mutual funds", ref: "field:anchor.anchor_mf_count"}
+      - {label: "Mutual fund schemes", ref: "field:anchor.anchor_mf_scheme_count"}
+      - {label: "Anchor book (shares x price)", ref: "metric:anchor_value"}
       - {label: "Anchor 50% lock-in end date", ref: "field:anchor.lock_in_50pct_date"}
       - {label: "Anchor remaining lock-in end date", ref: "field:anchor.lock_in_remaining_date"}
       - {label: "Anchor portion as % of issue", ref: "metric:anchor_pct_of_issue"}
       - {label: "Anchor price vs upper band", ref: "metric:anchor_price_vs_upper"}
       - {label: "Top-5 anchor investors' share", ref: "metric:anchor_top5_share"}
-  - name: "Limits & Policy Tests"
-    rows:
-      - {label: "Policy rule IP/EQ/4.2.1", ref: "rule:IP/EQ/4.2.1"}
-      - {label: "Policy rule IP/EQ/4.2.2", ref: "rule:IP/EQ/4.2.2"}
-      - {label: "Policy rule IP/EQ/4.2.3", ref: "rule:IP/EQ/4.2.3"}
-      - {label: "Policy rule IP/EQ/4.2.4", ref: "rule:IP/EQ/4.2.4"}
-      - {label: "Policy rule IP/EQ/4.2.5", ref: "rule:IP/EQ/4.2.5"}
-      - {label: "Policy rule IP/EQ/4.3.1", ref: "rule:IP/EQ/4.3.1"}
-      - {label: "Policy rule IP/EQ/4.4.1", ref: "rule:IP/EQ/4.4.1"}
-      - {label: "Policy rule IP/EQ/4.4.2", ref: "rule:IP/EQ/4.4.2"}
-      - {label: "Policy rule IP/EQ/4.4.3", ref: "rule:IP/EQ/4.4.3"}
-      - {label: "Policy rule IP/EQ/5.1.1", ref: "rule:IP/EQ/5.1.1"}
-      - {label: "Proposed bid amount (what-if)", ref: "proposal:bid_amount"}
-      # IP/EQ/4.2.5 holding in the issuer (limit text is the rule row above)
-      - {label: "4.2.5 Existing holding in issuer (CME)", ref: "cme:issuer_existing_holding"}
-      - {label: "4.2.5 Proposed bid", ref: "proposal:bid_amount"}
-      - {label: "4.2.5 Bank holding after allotment (% of post-issue capital)", ref: "metric:bank_holding_pct"}
-      - {label: "4.2.5 Holding headroom (% points)", ref: "metric:bank_holding_headroom_pct"}
-      # IP/EQ/4.3.1 industry exposure
-      - {label: "4.3.1 Existing industry exposure (CME)", ref: "cme:industry_exposure_existing"}
-      - {label: "4.3.1 Proposed bid", ref: "proposal:bid_amount"}
-      - {label: "4.3.1 Industry exposure after bid", ref: "metric:industry_exposure_after_bid"}
-      - {label: "4.3.1 Industry headroom", ref: "metric:industry_headroom"}
-      # IP/EQ/4.4.1 issuer limit
-      - {label: "4.4.1 Issuer limit utilised (CME)", ref: "cme:issuer_utilised"}
-      - {label: "4.4.1 Proposed bid", ref: "proposal:bid_amount"}
-      - {label: "4.4.1 Issuer exposure after bid", ref: "metric:issuer_exposure_after_bid"}
-      - {label: "4.4.1 Issuer headroom", ref: "metric:issuer_headroom"}
-      # IP/EQ/4.4.2 annual IPO limit
-      - {label: "4.4.2 Annual IPO limit utilised (CME)", ref: "cme:annual_ipo_utilised"}
-      - {label: "4.4.2 Proposed bid", ref: "proposal:bid_amount"}
-      - {label: "4.4.2 Annual IPO utilisation after bid", ref: "metric:annual_ipo_after_bid"}
-      - {label: "4.4.2 Annual IPO headroom", ref: "metric:annual_ipo_headroom"}
-      # IP/EQ/4.4.3 equity CME limit
-      - {label: "4.4.3 Equity CME limit utilised (CME)", ref: "cme:equity_cme_utilised"}
-      - {label: "4.4.3 Proposed bid", ref: "proposal:bid_amount"}
-      - {label: "4.4.3 Equity CME utilisation after bid", ref: "metric:equity_cme_after_bid"}
-      - {label: "4.4.3 Equity CME headroom", ref: "metric:equity_cme_headroom"}
-      - {label: "Free float after issue (%)", ref: "metric:free_float_pct"}
-      - {label: "Stop-loss level", ref: "metric:stop_loss_level"}
   - name: "Exceptions & Sources"
     # Phase 3 fills these rows from gate, conflict and exception results.
     rows:
@@ -245,8 +315,13 @@ working_tabs:
       - {label: "Source register", ref: "text:Source register: every document, page and quote cited"}
 
 note_sections:
+  # The Bank's own IC note layout. Narrative sections keep their names (their recorded drafts
+  # are keyed on them); the rest are deterministic: facts, calculations, rule results and
+  # special blocks built in saakshya/render/bank_note.py.
+  - name: "Memorandum"
+    verified_facts: ["special:memo"]
   - name: "Executive Summary"
-    verified_facts: ["field:issuer.legal_name", "field:issue.issue_type", "field:issue.price_band_upper", "field:issue.total_issue_size_at_upper"]
+    verified_facts: ["field:issuer.legal_name", "field:issue.issue_type", "field:issue.price_band_upper", "field:issue.total_issue_size_at_upper", "special:exec_table"]
     calculated_facts: ["metric:market_cap_at_upper", "metric:pe_at_upper", "metric:policy_conclusion"]
     narrative_topics: ["issuer in one paragraph", "issue terms", "key financial headline", "policy status"]
     source_sections: ["introduction", "the_offer"]
@@ -255,43 +330,56 @@ note_sections:
     calculated_facts: []
     narrative_topics: ["business model and products", "industry overview and market size", "promoters and management", "competitive position"]
     source_sections: ["our_business", "industry_overview", "history_and_corporate_structure", "our_promoters", "our_management"]
+  - name: "Strengths"
+    verified_facts: []
+    calculated_facts: []
+    narrative_topics: ["competitive strengths from the RHP", "financial strengths", "strengths of the issue structure"]
+    source_sections: ["our_business"]
   - name: "Issue Details"
     verified_facts: ["field:issue.issue_type", "field:issue.price_band_lower", "field:issue.price_band_upper", "field:issue.face_value", "field:issue.bid_lot", "field:issue.total_issue_shares", "field:issue.total_issue_size_at_upper", "field:issue.fresh_issue_size", "field:issue.ofs_size", "field:issue.selling_shareholders", "field:issue.qib_reservation_pct", "field:issue.nii_reservation_pct", "field:issue.retail_reservation_pct", "field:issue.bid_open_date", "field:issue.bid_close_date", "field:issue.anchor_bid_date", "field:issue.allotment_date", "field:issue.listing_date", "field:issue.brlms", "field:issue.registrar", "field:issue.pre_issue_share_capital", "field:issue.post_issue_share_capital", "field:objects.total_proceeds_utilisation", "field:objects.debt_repayment_amount", "field:objects.capex_amount", "field:objects.working_capital_amount", "field:objects.general_corporate_purposes", "field:objects.issue_expenses"]
     calculated_facts: []
     narrative_topics: ["objects of the offer", "offer structure"]
     source_sections: ["the_offer", "objects_of_the_offer", "capital_structure", "offer_structure"]
   - name: "Financial Analysis"
-    verified_facts: ["field:financial.revenue_from_operations", "field:financial.ebitda", "field:financial.pat", "field:financial.net_worth", "field:financial.total_borrowings", "field:financial.cash_from_operations"]
-    calculated_facts: ["metric:revenue_growth", "metric:ebitda_margin", "metric:pat_margin", "metric:ronw_average", "metric:ronw_closing", "metric:roce", "metric:debt_equity", "metric:interest_coverage", "metric:working_capital_days"]
+    verified_facts: ["field:financial.revenue_from_operations", "field:financial.ebitda", "field:financial.pat", "field:financial.net_worth", "field:financial.total_borrowings", "field:financial.cash_from_operations", "field:financial.cash_and_equivalents", "field:financial.roce", "field:financial.ronw"]
+    calculated_facts: ["metric:revenue_growth", "metric:ebitda_margin", "metric:pat_margin", "metric:ronw_average", "metric:ronw_closing", "metric:debt_equity", "metric:interest_coverage", "metric:working_capital_days"]
     narrative_topics: ["revenue and profit trend", "balance sheet strength", "cash flow quality", "drivers from management discussion"]
     source_sections: ["restated_financial_information", "mdna", "other_financial_information"]
-  - name: "Strengths"
-    verified_facts: []
-    calculated_facts: []
-    narrative_topics: ["competitive strengths from the RHP", "financial strengths", "strengths of the issue structure"]
-    source_sections: ["our_business"]
-  - name: "Risks"
-    verified_facts: ["field:risk.top_risk_factors", "field:risk.outstanding_litigation_count", "field:risk.litigation_amount", "field:risk.top_customer_concentration", "field:risk.related_party_transactions", "field:financial.contingent_liabilities"]
-    calculated_facts: []
-    narrative_topics: ["key business risks", "litigation", "customer concentration", "related party dealings"]
-    source_sections: ["risk_factors", "outstanding_litigation"]
   - name: "Valuation"
     verified_facts: ["field:valuation.industry_pe_highest", "field:valuation.industry_pe_lowest", "field:valuation.industry_pe_average", "field:valuation.issuer_pe_basic_at_upper_band", "field:valuation.issuer_pe_diluted_at_upper_band", "field:valuation.price_to_nav", "field:valuation.peer_names", "field:valuation.pre_ipo_placements"]
     calculated_facts: ["metric:market_cap_at_upper", "metric:pe_at_upper", "metric:pb_at_upper", "metric:ev_ebitda_at_upper", "metric:mcap_to_sales_at_upper"]
     narrative_topics: ["valuation versus listed peers", "basis for offer price"]
     source_sections: ["basis_for_offer_price"]
   - name: "Anchor Assessment"
-    verified_facts: ["field:anchor.anchor_portion_shares", "field:anchor.anchor_price", "field:anchor.anchor_amount", "field:anchor.anchor_investor_count", "field:anchor.anchor_mf_share", "field:anchor.lock_in_50pct_date", "field:anchor.lock_in_remaining_date"]
-    calculated_facts: ["metric:anchor_pct_of_issue", "metric:anchor_top5_share"]
+    verified_facts: ["special:anchor_quality", "field:anchor.anchor_portion_shares", "field:anchor.anchor_price", "field:anchor.anchor_amount", "field:anchor.anchor_investor_count", "field:anchor.anchor_mf_share", "field:anchor.anchor_mf_count", "field:anchor.anchor_mf_scheme_count", "field:anchor.lock_in_50pct_date", "field:anchor.lock_in_remaining_date"]
+    calculated_facts: ["metric:anchor_pct_of_issue", "metric:anchor_value", "metric:anchor_top5_share"]
     narrative_topics: ["quality of anchor book"]
     source_sections: []
+  - name: "Limits"
+    verified_facts: ["special:limits_table"]
+  - name: "Current Exposure Summary"
+    verified_facts: ["special:exposure_summary"]
+  - name: "Proposal"
+    calculated_facts: ["metric:qib_portion_at_upper", "metric:anchor_value", "metric:issue_size_at_upper", "metric:full_book_at_upper", "metric:max_permissible_bid", "metric:application_amount", "metric:application_shares", "metric:expected_allotment_amount", "metric:expected_allotment_shares", "metric:listing_premium_pct", "metric:expected_listing_price", "metric:stop_loss_per_share", "special:proposal_wording"]
+    verified_facts: ["field:issue.allotment_date", "field:issue.listing_date"]
   - name: "Compliance Status"
-    verified_facts: ["rule:IP/EQ/4.2.1", "rule:IP/EQ/4.2.2", "rule:IP/EQ/4.2.3", "rule:IP/EQ/4.2.4", "rule:IP/EQ/4.2.5", "rule:IP/EQ/4.3.1", "rule:IP/EQ/4.4.1", "rule:IP/EQ/4.4.2", "rule:IP/EQ/4.4.3", "rule:IP/EQ/5.1.1", "field:rating.rating", "field:rating.rating_agency", "field:rating.rating_outlook"]
-    calculated_facts: ["metric:industry_exposure_after_bid", "metric:industry_headroom", "metric:bank_holding_pct", "metric:free_float_pct", "metric:stop_loss_level", "metric:policy_conclusion"]
+    verified_facts: ["rule:IP/EQ/4.2.1", "rule:IP/EQ/4.2.2", "rule:IP/EQ/4.2.3", "rule:IP/EQ/4.2.4", "rule:IP/EQ/4.2.5", "rule:IP/EQ/4.3.1", "rule:IP/EQ/4.5.1", "rule:IP/EQ/6.1.2", "rule:IP/EQ/6.1.3", "rule:IP/EQ/6.1.4", "rule:IP/EQ/5.1.1", "field:rating.rating", "field:rating.rating_agency", "field:rating.rating_outlook", "field:rating.rating_date"]
+    calculated_facts: ["metric:market_cap_at_upper", "metric:free_float_pct", "metric:expected_allotment_amount", "metric:expected_allotment_shares", "metric:bank_holding_pct", "metric:industry_exposure_after_allotment", "metric:industry_headroom", "metric:stop_loss_per_share", "metric:policy_conclusion"]
     narrative_topics: ["policy compliance summary", "items needing manual review"]
     source_sections: []
+  - name: "Deviation"
+    verified_facts: ["special:deviation"]
+  - name: "Regulatory Limits"
+    verified_facts: ["rule:IP/EQ/4.4.1", "rule:IP/EQ/4.4.2", "rule:IP/EQ/6.1.1", "rule:IP/EQ/4.4.3", "rule:IP/EQ/4.4.4", "rule:IP/EQ/4.4.5", "rule:IP/EQ/4.4.6", "rule:IP/EQ/4.4.7"]
+  - name: "Risks"
+    verified_facts: ["field:risk.top_risk_factors", "field:risk.outstanding_litigation_count", "field:risk.litigation_amount", "field:risk.top_customer_concentration", "field:risk.related_party_transactions", "field:financial.contingent_liabilities"]
+    calculated_facts: []
+    narrative_topics: ["key business risks", "litigation", "customer concentration", "related party dealings"]
+    source_sections: ["risk_factors", "outstanding_litigation"]
   - name: "Recommendation"
-    verified_facts: ["text:IC decision: to be recorded by the Investment Committee", "text:Proposed bid amount: IC to confirm or amend"]
+    verified_facts: ["text:IC decision (apply / do not apply): to be recorded by the Investment Committee", "text:Application amount and share count: IC to confirm or amend the draft wording in the Proposal section", "text:Rationale for the decision: IC to record"]
     calculated_facts: []
     narrative_topics: []
     source_sections: []
+  - name: "Sign-off"
+    verified_facts: ["text:Proposed by (Head of DCM): name and signature", "text:Checked by (TMO / Market Risk): name and signature", "text:Approved by (CFO, or any two IC members): name and signature"]

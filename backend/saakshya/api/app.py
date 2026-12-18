@@ -89,3 +89,57 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(eval_router)
     app.include_router(pipeline_router)
     return app
+
+
+_SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Referrer-Policy": "no-referrer",
+}
+
+
+def create_site(settings: Settings | None = None) -> FastAPI:
+    """One process serving the built web app at / and the API at /api: the single-container
+    deployment (a hosted demo), equivalent to docker/nginx.conf in front of `create_app`.
+    The web build is read from SAAKSHYA_STATIC_DIR."""
+    import mimetypes
+    import os
+    from pathlib import Path
+
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+    from starlette.staticfiles import StaticFiles
+
+    mimetypes.add_type("text/javascript", ".mjs")  # pdf.js loads its worker as a module
+    static = Path(os.environ.get("SAAKSHYA_STATIC_DIR", "")).resolve()
+    if not (static / "index.html").is_file():
+        raise RuntimeError(f"SAAKSHYA_STATIC_DIR has no index.html: {static}")
+    api = create_app(settings)
+
+    class _Spa(StaticFiles):
+        async def get_response(self, path, scope):
+            try:
+                return await super().get_response(path, scope)
+            except StarletteHTTPException as exc:
+                if exc.status_code != 404 or path.startswith("assets/"):
+                    raise
+                return await super().get_response("index.html", scope)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        async with _lifespan(api):
+            yield
+
+    site = FastAPI(title="Saakshya", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+    @site.middleware("http")
+    async def headers(request: Request, call_next):
+        response = await call_next(request)
+        for k, v in _SECURITY_HEADERS.items():
+            response.headers.setdefault(k, v)
+        if request.url.path.startswith("/assets/"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+    site.mount("/api", api)
+    site.mount("/", _Spa(directory=static, html=True), name="web")
+    return site

@@ -29,7 +29,13 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from saakshya.access import MASKED_TEXT
 from saakshya.analyse.dsl import Ref, refs, to_excel
 from saakshya.analyse.facts import Fact, not_applicable_text
-from saakshya.analyse.metrics import MetricResult, MetricSpec, concrete_period
+from saakshya.analyse.metrics import (
+    PROPOSAL_UNITS,
+    MetricResult,
+    MetricSpec,
+    cme_unit,
+    concrete_period,
+)
 from saakshya.domain import Unit
 from saakshya.output_map import OutputMap
 from saakshya.pipeline.analyse_job import LoadedAnalysis
@@ -55,6 +61,11 @@ _USABLE = ("OK", "REVIEW")
 _NON_NUMERIC = (Unit.date, Unit.text)
 _SEVERITY = {"NOT_APPLICABLE": 0, "CONFLICT": 4, "INADMISSIBLE": 3, "MISSING": 2, "REVIEW": 1, "STALE": 0.5, "OK": 0}
 _FIRST = 4  # first data row
+_PROPOSAL_LABELS = {
+    "bid_amount": "Proposed application (INR crore)",
+    "oversubscription": "Expected QIB oversubscription (times)",
+    "gmp": "Grey market premium per share (unofficial, reviewer input)",
+}
 
 
 class _Unresolvable(Exception):
@@ -190,8 +201,10 @@ class _Builder:
         lookups: Lookups,
         synthetic: bool,
         masked: bool = False,
+        profile: str = "mainboard",
     ):
         self.a = analysis
+        self.profile = profile
         self.masked = masked
         self.map = output_map
         self.spec = {s.id: s for s in specs}
@@ -254,21 +267,26 @@ class _Builder:
         bid = _dec(self.a.run.bid_amount)
         self.input_value[("proposal", "bid_amount")] = bid
         self.input_unit[("proposal", "bid_amount")] = Unit.INR_crore
+        for rid, v in (("oversubscription", self.a.run.oversubscription), ("gmp", self.a.run.gmp)):
+            self.input_value[("proposal", rid)] = _dec(v)
+            self.input_unit[("proposal", rid)] = PROPOSAL_UNITS[rid]
         for m in self.a.metrics:
             for ln in m.inputs:
                 kind, _, rid = ln.ref.partition(":")
                 if kind in ("cme", "threshold") and ln.value is not None:
                     self.input_value.setdefault((kind, rid), _dec(ln.value))
-                    self.input_unit.setdefault((kind, rid), Unit.INR_crore)
+                    self.input_unit.setdefault(
+                        (kind, rid), cme_unit(rid) if kind == "cme" else Unit.INR_crore
+                    )
         for rid, rule in self.rules.items():
-            if rule.threshold is not None and rule.comparator in (">=", ">", "<", "<="):
+            if rule.threshold is not None and rule.comparator in (">=", ">", "<", "<=", "monitor"):
                 self.input_value[("threshold", rid)] = _dec(rule.threshold)
-                self.input_unit[("threshold", rid)] = rule.unit
+                self.input_unit[("threshold", rid)] = rule.threshold_unit_or_unit
 
     def input_label(self, kind: str, rid: str) -> str:
-        return {"proposal": "Proposed bid (INR crore)", "cme": f"CME input {rid}"}.get(
-            kind, f"Policy threshold {rid}"
-        )
+        if kind == "proposal":
+            return _PROPOSAL_LABELS.get(rid, rid)
+        return f"CME input {rid}" if kind == "cme" else f"Policy threshold {rid}"
 
     def ensure_input(self, kind: str, rid: str) -> tuple[str, int, int]:
         home = self.input_home.get((kind, rid))
@@ -282,14 +300,19 @@ class _Builder:
 
     def input_source(self, kind: str, rid: str) -> str:
         if kind == "proposal":
-            return "Proposal (edit the bid to re-run the tests)"
+            return {
+                "bid_amount": "Proposal (edit the application to re-run the tests)",
+                "oversubscription": "Proposal assumption (edit to re-run the allotment and tests)",
+                "gmp": "Reviewer input: unofficial grey market premium; the Bank does not rely on it",
+            }.get(rid, "Proposal")
         if kind == "cme":
             sheet = (
-                "Holdings"
-                if rid in ("industry_exposure_existing", "issuer_existing_holding")
-                else "Limits"
-            )
-            return f"synthetic CME {self.lk.cme_file or 'workbook'} \u00b7 {sheet}"
+                "Holdings" if rid == "industry_exposure_existing"
+                else "Capital" if rid in ("bank_net_worth", "capital_and_reserves", "capital_funds")
+                else "Exposure"
+            )  # fmt: skip
+            what = "synthetic CME" if self.synthetic else "CME"
+            return f"{what} {self.lk.cme_file or 'workbook'} \u00b7 {sheet}"
         return f"config/policy_rules.yaml {rid}"
 
     @property
@@ -593,10 +616,14 @@ class _Builder:
         sheet.put(row, 1, Cell(value=label))
         sheet.put(row, 2, Cell(value=ref))
         res = next((r for r in self.a.policy.results if r.rule_id == rid), None)
+        rule = self.rules.get(rid)
+        if res is None and rule is not None and self.profile not in rule.applies_to:
+            sheet.put(row, 3, Cell(value=f"Not applicable to a {self.profile} issue", grey=True))
+            sheet.put(row, self.status_col, Cell(value="NOT APPLICABLE", grey=True))
+            return
         if res is None:
             sheet.put(row, 3, Cell(value="Not evaluated", tag="EXCEPTION", amber=True))
             return
-        rule = self.rules.get(rid)
         formula = None
         needs_review = False
         if (
@@ -613,8 +640,14 @@ class _Builder:
                 if m is None or m.status not in _USABLE:
                     raise _Unresolvable(mid)
                 measure = self.metric_addr(sheet.name, mid, None)
-                thr_home = self.ensure_input("threshold", rid)
-                thr = self.addr(sheet.name, thr_home)
+                if rule.limit:
+                    lim = rule.limit.removeprefix("metric.")
+                    lr = self.find_result(lim, None)
+                    if lr is None or lr.status not in _USABLE:
+                        raise _Unresolvable(lim)
+                    thr = self.metric_addr(sheet.name, lim, None)
+                else:
+                    thr = self.addr(sheet.name, self.ensure_input("threshold", rid))
                 body = f'IF({measure}{rule.comparator}{thr},"PASS","FAIL")'
                 formula = "=" + (
                     self.guard_bid(sheet.name, body) if self.depends_on_bid(mid) else body
@@ -758,6 +791,7 @@ def build_working(
     rules: PolicyRuleSet | None = None,
     lookups: Lookups | None = None,
     masked: bool = False,
+    profile: str = "mainboard",
 ) -> WorkingModel:
     """Lay the Working out. `periods` is newest first (as `case_periods`); columns run oldest to
     newest. `rules` (the policy rule set) lets rule rows be live IF formulas; `lookups` names the
@@ -766,7 +800,7 @@ def build_working(
     threshold inputs show `MASKED_TEXT` and hold no number, so no threshold cell exists."""
     return _Builder(
         analysis, output_map, metric_specs, periods, rules, lookups or Lookups(), synthetic,
-        masked,
+        masked, profile,
     ).build()
 
 

@@ -145,6 +145,7 @@ class RegenerateIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     bid_amount: StrictStr | None = None
+    oversubscription: StrictStr | None = None
 
 
 @router.post("/cases/{slug}/regenerate", status_code=201)
@@ -158,24 +159,35 @@ def regenerate(
     """A new analysis (the latest finished extraction; the given bid, else the latest
     analysis' bid) and a new output version from it."""
     from saakshya.eval.extraction import finished_runs
-    from saakshya.pipeline.analyse_job import latest_analysis, parse_bid, run_analysis
+    from saakshya.pipeline.analyse_job import (
+        latest_analysis,
+        parse_bid,
+        parse_oversubscription,
+        run_analysis,
+    )
 
     settings: Settings = request.app.state.settings
     _case_or_404(session, slug)
     bid: Decimal | None = None
+    over: Decimal | None = None
     try:
+        prev = latest_analysis(session, slug)
         if body.bid_amount is not None:
             bid = parse_bid(body.bid_amount)
-        else:
-            prev = latest_analysis(session, slug)
-            if prev is not None and prev.bid_amount is not None:
-                bid = parse_bid(prev.bid_amount)
+        elif prev is not None and prev.bid_amount is not None:
+            bid = parse_bid(prev.bid_amount)
+        if body.oversubscription is not None:
+            over = parse_oversubscription(body.oversubscription)
+        elif prev is not None and prev.oversubscription is not None:
+            over = parse_oversubscription(prev.oversubscription)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
     if not finished_runs(session, slug):
         raise HTTPException(409, f"case {slug!r} has no finished extraction run; run extract first")
     session.rollback()  # end the read transaction: run_analysis commits its own work
-    run = run_analysis(session, slug, bid=bid, actor=user.username, settings=settings)
+    run = run_analysis(
+        session, slug, bid=bid, oversubscription=over, actor=user.username, settings=settings
+    )
     try:
         ov = render_outputs(
             session, slug, analysis_id=run.id, provider_name=settings.render_provider,

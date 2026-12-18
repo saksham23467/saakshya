@@ -160,5 +160,9 @@ def diff_versions(
             "before": va.run.bid_amount if dcm else MASKED_TEXT,
             "after": vb.run.bid_amount if dcm else MASKED_TEXT,
         },
+        "oversubscription": {
+            "before": va.run.oversubscription if dcm else MASKED_TEXT,
+            "after": vb.run.oversubscription if dcm else MASKED_TEXT,
+        },
         "causes": causes,
     }

@@ -421,12 +421,15 @@ def restated_summary(
         if not nos:
             nos = [p.page_no for p in _search_pages(session, document, spec.label, k=8)]
         regexes = list(dict.fromkeys(label_regex(a) for a in [spec.label, *spec.aliases, *spec.row_labels]))
-        for no in nos:
+        seen = set(nos)
+
+        def take(no: int, spec=spec, regexes=regexes) -> bool:
             if no not in by_no:
-                continue
+                return False
             g = geoms.get(no) or geoms.setdefault(no, _PageGeom(by_no[no]))
             if not g.columns or (g.cash_flow and spec.id not in CASH_FLOW_FIELDS):
-                continue
+                return False
+            hit = False
             for rx in regexes:
                 for row in find_rows(g.words, rx, g.columns):
                     scale = row_scale(spec.unit, row.unit_hint, g.scale)
@@ -446,6 +449,19 @@ def restated_summary(
                         )  # fmt: skip
                         if c is not None:
                             out.append(c)
+                            hit = True
+            return hit
+
+        found = False
+        for no in nos:
+            found = take(no) or found
+        # Routing can miss a ratios page outside the restated-statements span
+        # (Tonbo cash sits on the net-debt reconciliation). Search the rest of
+        # the RHP only when the routed pages yielded no row for this field.
+        if not found:
+            for no in by_no:
+                if no not in seen:
+                    take(no)
     return _consistent(out, _numeric_field(cat))
 
 
@@ -546,10 +562,348 @@ def price_range(
     return _consistent(out, _numeric_field(cat))
 
 
+# --- exchange_sheet --------------------------------------------------------------------------
+
+_SHEET_NUM = [
+    ("issue.employee_discount", re.compile(
+        rf"Discount\s*{_RUPEE}\s*(\d{{1,4}}(?:\.\d{{1,2}})?)(?:/-)?\s+per\s+Equity\s+Share", re.IGNORECASE)),
+    ("issue.bid_lot", re.compile(
+        r"(?:Lot\s+size|Bid\s+Lot)\s*:?\s*(\d{1,6})\s+Equity\s+Shares\s+and\s+in\s+multiples", re.IGNORECASE)),
+    ("anchor.anchor_portion_shares", re.compile(
+        rf"Anchor\s+(?:reservation\s+)?portion\s+of\s+{_NUM}\s+Equity\s+Shares", re.IGNORECASE)),
+    ("issue.max_bid_qty_qib", re.compile(
+        rf"Max\s+Bid\s+quantity\s+\(Post-Anchor\)\s+Category\s+Max\s+Quantity\*?\s+Max\s+Value\*?\s+"
+        rf"QIB\s+{_NUM}\s+Equity\s+shares", re.IGNORECASE)),
+]  # fmt: skip
+_SHEET_TEXT = [
+    ("issuer.legal_name", re.compile(
+        r"Company\s+Name\s+([A-Z][A-Za-z0-9&.,\- ]{3,120}?(?:Limited|Ltd\.?))(?=\s+Issue\s+size)")),
+    ("issue.brlms", re.compile(
+        r"Book\s+Running\s+Lead\s+Managers?\s+(.{5,200}?)\s+Sponsor\s+Banks?\b", re.IGNORECASE)),
+    ("issue.registrar", re.compile(
+        r"(?:Registrar\s+to\s+(?:the\s+)?Issue|Name\s+of\s+the\s+Registrar)\s+"
+        r"([A-Z][A-Za-z&.\- ]{3,80}?(?:Limited|Ltd\.?|Private Limited))", re.IGNORECASE)),
+]  # fmt: skip
+
+
+def exchange_sheet(
+    session: Session,
+    case_id: int,
+    document: Document,
+    *,
+    catalog: FieldCatalog | None = None,
+    run_id: str = "",
+) -> list[FieldCandidate]:
+    """Issue facts from an exchange's security-parameter sheet: employee discount, bid lot,
+    anchor portion, the post-anchor maximum QIB bid ("full book"), lead managers and
+    registrar. Each is a fixed label followed by its value; two different readings of one
+    field emit nothing."""
+    if document.doc_type != DocType.exchange_filing:
+        return []
+    cat = catalog or _default_catalog()
+    out: list[FieldCandidate] = []
+
+    def add(fid: str, page: Page, value: str, quote: str) -> None:
+        c = _make(case_id=case_id, document=document, spec=cat.get(fid), page=page, value=value,
+                  quote=quote, name="exchange_sheet", run_id=run_id)  # fmt: skip
+        if c is not None:
+            out.append(c)
+
+    for page in _pages(session, document, None):
+        flat = _flat(page.text or "")
+        for fid, rx in _SHEET_NUM:
+            for m in rx.finditer(flat):
+                add(fid, page, _fmt(_int(m[1])), m[0])
+        for fid, rx in _SHEET_TEXT:
+            for m in rx.finditer(flat):
+                add(fid, page, m[1].strip(" .,;"), m[0])
+    return _consistent(out, _numeric_field(cat))
+
+
+# --- anchor_letter ---------------------------------------------------------------------------
+
+_ANCHOR_ALLOC = re.compile(
+    rf"allocation\s+of\s+{_NUM}\s+Equity\s+Shares\s+in\s+aggregate,?\s+to\s+Anchor\s+Investors\s+at\s+"
+    rf"the\s+Anchor\s+Investor\s+Allocation\s+Price\s+of\s+{_RUPEE}\s*(\d{{1,6}}(?:\.\d{{2}})?)",
+    re.IGNORECASE,
+)
+_ANCHOR_MF = re.compile(
+    rf"{_NUM}\s+Equity\s+Shares\s+\(i\.e\.\s+(\d{{1,3}}\.\d{{1,2}})%\s+of\s+the\s+total\s+allocation\s+to\s+"
+    r"Anchor\s+Investors\)\s+were\s+allocated\s+to\s+(\d{1,3})\s+domestic\s+Mutual\s+Funds\s+"
+    r"applied\s+through\s+a\s+total\s+of\s+(\d{1,4})\s+schemes",
+    re.IGNORECASE,
+)
+
+
+def anchor_letter(
+    session: Session,
+    case_id: int,
+    document: Document,
+    *,
+    catalog: FieldCatalog | None = None,
+    run_id: str = "",
+) -> list[FieldCandidate]:
+    """The anchor allocation letter's opening and mutual-fund sentences: shares allocated, the
+    allocation price, and the domestic mutual funds' share, fund count and scheme count."""
+    if document.doc_type != DocType.anchor_filing:
+        return []
+    cat = catalog or _default_catalog()
+    out: list[FieldCandidate] = []
+
+    def add(fid: str, page: Page, value: str, quote: str) -> None:
+        c = _make(case_id=case_id, document=document, spec=cat.get(fid), page=page, value=value,
+                  quote=quote, name="anchor_letter", run_id=run_id)  # fmt: skip
+        if c is not None:
+            out.append(c)
+
+    for page in _pages(session, document, None):
+        flat = _flat(page.text or "")
+        for m in _ANCHOR_ALLOC.finditer(flat):
+            add("anchor.anchor_portion_shares", page, _fmt(_int(m[1])), m[0])
+            add("anchor.anchor_price", page, _fmt(Decimal(m[2])), m[0])
+        for m in _ANCHOR_MF.finditer(flat):
+            add("anchor.anchor_mf_share", page, _fmt(Decimal(m[2])), m[0])
+            add("anchor.anchor_mf_count", page, m[3], m[0])
+            add("anchor.anchor_mf_scheme_count", page, m[4], m[0])
+    # The allotment table numbers every anchor investor from 1. A later table on the
+    # same page restarts at 1 (mutual-fund schemes); stop at that break. The count is
+    # the last serial only when the run is exactly 1..N.
+    serials: list[tuple[int, Page, str]] = []
+    for page in _pages(session, document, None):
+        flat = _flat(page.text or "")
+        if "name of the anchor investor" not in flat.lower():
+            continue
+        for m in re.finditer(r"(?:^|\s)(\d{1,3})\.\s+[A-Z]", flat):
+            serials.append((int(m[1]), page, m[0].strip()))
+    run: list[tuple[int, Page, str]] = []
+    for n, page, quote in serials:
+        if not run:
+            if n != 1:
+                break
+            run.append((n, page, quote))
+            continue
+        if n == run[-1][0] + 1:
+            run.append((n, page, quote))
+            continue
+        break
+    if run and run[-1][0] == len(run):
+        n, page, _serial = run[-1]
+        # "43." is a list marker to gate 3, so the quote is the count itself and the
+        # table heading names the field. The run 1..N is what makes the count.
+        c = _make(
+            case_id=case_id, document=document, spec=cat.get("anchor.anchor_investor_count"),
+            page=page, value=str(n), quote=str(n), name="anchor_letter", run_id=run_id,
+            row_label="Name of the Anchor Investor",
+        )  # fmt: skip
+        if c is not None:
+            out.append(c)
+    return _consistent(out, _numeric_field(cat))
+
+
+# --- offer reservations, incorporation, business --------------------------------------------
+
+_MONTH = "|".join(m.title() for m in _MONTH_NAMES)
+_QIB_PCT = re.compile(
+    r"not more than (\d+(?:\.\d+)?)%\s+of the Net Offer shall be available for allocation to QIBs",
+    re.IGNORECASE,
+)
+_NII_PCT = re.compile(
+    r"not less than (\d+(?:\.\d+)?)%\s+of the Net Offer shall be available for allocation to "
+    r"Non-Institutional Investors",
+    re.IGNORECASE,
+)
+_NII_PCT_TABLE = re.compile(
+    r"not less than (\d+(?:\.\d+)?)%\s+of the Net Offer or the Net Offer less allocation to QIBs and RIBs",
+    re.IGNORECASE,
+)
+_RETAIL_PCT = re.compile(
+    r"not less than (\d+(?:\.\d+)?)%\s+of the Net Offer shall be available for allocation to "
+    r"Retail Individual Investors",
+    re.IGNORECASE,
+)
+_RETAIL_PCT_TABLE = re.compile(
+    r"not less than (\d+(?:\.\d+)?)%\s+of the Net Offer or Offer less allocation to QIBs and NIBs",
+    re.IGNORECASE,
+)
+_INCORP = re.compile(
+    rf"originally incorporated as .{{0,220}}?certificate of incorporation dated "
+    rf"({_MONTH})\s+(\d{{1,2}}),\s+(\d{{4}})",
+    re.IGNORECASE,
+)
+_INDUSTRY = re.compile(
+    r"We are an? (?:global )?([A-Za-z][A-Za-z0-9 /&-]{2,60}?) original equipment manufacturer",
+)
+_BUSINESS = re.compile(r"We design, develop and manufacture [^.]{10,180}\.")
+
+
+def offer_reservations(
+    session: Session,
+    case_id: int,
+    document: Document,
+    *,
+    catalog: FieldCatalog | None = None,
+    run_id: str = "",
+) -> list[FieldCandidate]:
+    """QIB, non-institutional and retail shares of the Net Offer, from the cover and the
+    offer-structure table. Two different percentages for one category emit nothing."""
+    if not _is_rhp(document):
+        return []
+    cat = catalog or _default_catalog()
+    out: list[FieldCandidate] = []
+    rules = (
+        ("issue.qib_reservation_pct", _QIB_PCT, None),
+        ("issue.nii_reservation_pct", _NII_PCT, None),
+        ("issue.nii_reservation_pct", _NII_PCT_TABLE, "Non-Institutional Bidders"),
+        ("issue.retail_reservation_pct", _RETAIL_PCT, None),
+        ("issue.retail_reservation_pct", _RETAIL_PCT_TABLE, "Retail Individual Bidders"),
+    )
+    for page in _pages(session, document, None):
+        flat = _flat(page.text or "")
+        for fid, rx, row in rules:
+            for m in rx.finditer(flat):
+                c = _make(
+                    case_id=case_id, document=document, spec=cat.get(fid), page=page,
+                    value=_fmt(Decimal(m[1])), quote=m[0], name="offer_reservations",
+                    run_id=run_id, row_label=row,
+                )  # fmt: skip
+                if c is not None:
+                    out.append(c)
+    return _consistent(out, _numeric_field(cat))
+
+
+def incorporation(
+    session: Session,
+    case_id: int,
+    document: Document,
+    *,
+    catalog: FieldCatalog | None = None,
+    run_id: str = "",
+) -> list[FieldCandidate]:
+    """The original incorporation date: the certificate that follows "originally
+    incorporated as". Later name-change certificates are ignored. Two dates emit nothing."""
+    if not _is_rhp(document):
+        return []
+    cat = catalog or _default_catalog()
+    out: list[FieldCandidate] = []
+    for page in _pages(session, document, None):
+        flat = _flat(page.text or "")
+        for m in _INCORP.finditer(flat):
+            try:
+                d = date(int(m[3]), _MONTH_NAMES.index(m[1].lower()) + 1, int(m[2]))
+            except ValueError:
+                continue
+            c = _make(
+                case_id=case_id, document=document, spec=cat.get("issuer.incorporation_date"),
+                page=page, value=d.isoformat(), quote=m[0], name="incorporation", run_id=run_id,
+            )  # fmt: skip
+            if c is not None:
+                out.append(c)
+    return _consistent(out, _numeric_field(cat))
+
+
+def business_profile(
+    session: Session,
+    case_id: int,
+    document: Document,
+    *,
+    catalog: FieldCatalog | None = None,
+    run_id: str = "",
+) -> list[FieldCandidate]:
+    """Industry and business description, only from the overview sentences an RHP uses
+    for them. A different reading of either field emits nothing."""
+    if not _is_rhp(document):
+        return []
+    cat = catalog or _default_catalog()
+    out: list[FieldCandidate] = []
+    for page in _pages(session, document, None):
+        flat = _flat(page.text or "")
+        for m in _INDUSTRY.finditer(flat):
+            value = " ".join(m[1].split())
+            c = _make(
+                case_id=case_id, document=document, spec=cat.get("issuer.industry"),
+                page=page, value=value, quote=m[0], name="business_profile", run_id=run_id,
+            )  # fmt: skip
+            if c is not None:
+                out.append(c)
+        for m in _BUSINESS.finditer(flat):
+            value = m[0].rstrip(".")
+            c = _make(
+                case_id=case_id, document=document, spec=cat.get("issuer.business_description"),
+                page=page, value=value, quote=m[0], name="business_profile", run_id=run_id,
+            )  # fmt: skip
+            if c is not None:
+                out.append(c)
+    return _consistent(out, _numeric_field(cat))
+
+
+# --- rating_rationale ------------------------------------------------------------------------
+
+_LT_RATING = re.compile(
+    r"Long\s+Term\s+Rating\s+(Crisil|CRISIL|ICRA|CARE|IND|India\s+Ratings|Acuit[eé]|Infomerics|Brickwork)"
+    r"\s+((?:AAA|AA|A|BBB|BB|B|C|D)[+\-]?)\s*/\s*(Stable|Positive|Negative|Developing)",
+)
+_RR_DATE = re.compile(
+    r"Rating\s+Rationale\s+(" + "|".join(_MONTH_NAMES) + r")\s+(\d{1,2}),\s+(\d{4})", re.IGNORECASE
+)
+# The rating-action table prints the short agency name; the rationale also prints the legal
+# name. Prefer the legal name when it is on the page so the value matches the RHP gold.
+_AGENCY_LEGAL = {
+    "crisil": re.compile(r"Crisil Ratings Limited", re.IGNORECASE),
+    "crisil ratings": re.compile(r"Crisil Ratings Limited", re.IGNORECASE),
+}
+
+
+def rating_rationale(
+    session: Session,
+    case_id: int,
+    document: Document,
+    *,
+    catalog: FieldCatalog | None = None,
+    run_id: str = "",
+) -> list[FieldCandidate]:
+    """The long-term rating, outlook and agency from a rating rationale's rating-action table
+    ("Long Term Rating Crisil BBB+/Stable (Assigned)"), and the rationale's date. The agency
+    value is the name as printed in the quote, so gate 2 can find it there."""
+    if document.doc_type != DocType.rating_rationale:
+        return []
+    cat = catalog or _default_catalog()
+    out: list[FieldCandidate] = []
+
+    def add(fid: str, page: Page, value: str, quote: str) -> None:
+        c = _make(case_id=case_id, document=document, spec=cat.get(fid), page=page, value=value,
+                  quote=quote, name="rating_rationale", run_id=run_id)  # fmt: skip
+        if c is not None:
+            out.append(c)
+
+    for page in _pages(session, document, None):
+        flat = _flat(page.text or "")
+        for m in _LT_RATING.finditer(flat):
+            add("rating.rating", page, m[2], m[0])
+            add("rating.rating_outlook", page, m[3], m[0])
+            agency, quote = m[1], m[0]
+            legal = _AGENCY_LEGAL.get(agency.casefold())
+            if legal is not None:
+                hit = legal.search(flat)
+                if hit is not None:
+                    agency, quote = hit.group(0), hit.group(0)
+            add("rating.rating_agency", page, agency, quote)
+        if page.page_no == 1:
+            for m in _RR_DATE.finditer(flat):
+                d = date(int(m[3]), _MONTH_NAMES.index(m[1].lower()) + 1, int(m[2]))
+                add("rating.rating_date", page, d.isoformat(), m[0])
+    return _consistent(out, _numeric_field(cat))
+
+
 RULE_EXTRACTORS: dict[str, RuleExtractor] = {
     "the_offer": the_offer,
     "capital_structure": capital_structure,
     "restated_summary": restated_summary,
     "offer_dates": offer_dates,
     "price_range": price_range,
+    "exchange_sheet": exchange_sheet,
+    "anchor_letter": anchor_letter,
+    "offer_reservations": offer_reservations,
+    "incorporation": incorporation,
+    "business_profile": business_profile,
+    "rating_rationale": rating_rationale,
 }

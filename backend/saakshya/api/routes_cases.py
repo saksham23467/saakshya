@@ -72,6 +72,7 @@ def get_case(case_id: int, session: Session = Depends(get_session)) -> dict:
 
 class WhatIfIn(BaseModel):
     bid_amount: str  # INR crore as a decimal string, never a float
+    oversubscription: str | None = None  # expected QIB oversubscription, times
 
 
 @router.post("/cases/{slug}/what-if")
@@ -82,7 +83,12 @@ def what_if_route(
     user: CurrentUser = Depends(require("run")),
     session: Session = Depends(get_session),
 ) -> dict:
-    from saakshya.pipeline.analyse_job import parse_bid, report_to_dict, what_if
+    from saakshya.pipeline.analyse_job import (
+        parse_bid,
+        parse_oversubscription,
+        report_to_dict,
+        what_if_detailed,
+    )
 
     if user.clearance != "dcm_only":
         raise HTTPException(403, "what-if results are DCM-only")
@@ -90,12 +96,14 @@ def what_if_route(
         raise HTTPException(404, "Case not found")
     try:
         bid = parse_bid(body.bid_amount)
+        over = None if body.oversubscription is None else parse_oversubscription(body.oversubscription)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
     try:
-        report = what_if(
-            session, slug, bid, actor=user.username, settings=request.app.state.settings
-        )
+        report, sizing = what_if_detailed(
+            session, slug, bid, actor=user.username, settings=request.app.state.settings,
+            oversubscription=over,
+        )  # fmt: skip
     except LookupError as exc:
         raise HTTPException(409, str(exc)) from None
-    return report_to_dict(report)
+    return {**report_to_dict(report), "sizing": sizing}

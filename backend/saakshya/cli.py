@@ -223,7 +223,10 @@ def _echo_rules(report) -> None:
 def analyse(
     slug: str,
     run: str | None = typer.Option(None, "--run", help="Extraction run id (default: latest finished)"),
-    bid: str | None = typer.Option(None, "--bid", help="Proposed bid in INR crore"),
+    bid: str | None = typer.Option(None, "--bid", help="Proposed bid in INR crore (default: the case's)"),
+    oversubscription: str | None = typer.Option(
+        None, "--oversubscription", help="Expected QIB oversubscription in times (default: the case's)"
+    ),
 ) -> None:
     """Compute metrics, check the policy and list exceptions; saved as one analysis run."""
     from collections import Counter
@@ -237,8 +240,9 @@ def analyse(
         with factory() as session:
             try:
                 row = run_analysis(
-                    session, slug, extraction_run=run, bid=amount, settings=settings
-                )
+                    session, slug, extraction_run=run, bid=amount,
+                    oversubscription=oversubscription, settings=settings,
+                )  # fmt: skip
             except UnknownRunError as exc:
                 typer.echo(str(exc), err=True)
                 raise typer.Exit(2) from exc
@@ -254,7 +258,7 @@ def analyse(
 
     typer.echo(
         f"analysis {a.run.id} (extraction run {a.run.extraction_run_id}, "
-        f"bid {a.run.bid_amount or 'none'})"
+        f"bid {a.run.bid_amount or 'none'}, QIB oversubscription {a.run.oversubscription or 'none'}x)"
     )
     typer.echo(f"Facts: {counts(f.status for f in a.facts)}")
     for f in a.facts:
@@ -316,6 +320,9 @@ def render(
 def whatif(
     slug: str,
     bid: str = typer.Option(..., "--bid", help="Proposed bid in INR crore"),
+    oversubscription: str | None = typer.Option(
+        None, "--oversubscription", help="Expected QIB oversubscription in times"
+    ),
 ) -> None:
     """Re-run the bid-dependent metrics and policy for another bid; audited, nothing saved."""
     from saakshya.pipeline.analyse_job import what_if
@@ -326,13 +333,17 @@ def whatif(
     try:
         with factory() as session:
             try:
-                report = what_if(session, slug, amount, actor="cli", settings=settings)
-            except LookupError as exc:
+                report = what_if(
+                    session, slug, amount, actor="cli", settings=settings,
+                    oversubscription=oversubscription,
+                )  # fmt: skip
+            except (LookupError, ValueError) as exc:
                 typer.echo(str(exc), err=True)
                 raise typer.Exit(1) from exc
     finally:
         engine.dispose()
-    typer.echo(f"What-if bid {amount:f} crore:")
+    over = f", {oversubscription}x QIB oversubscription" if oversubscription else ""
+    typer.echo(f"What-if bid {amount:f} crore{over}:")
     _echo_rules(report)
 
 

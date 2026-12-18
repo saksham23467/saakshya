@@ -44,12 +44,13 @@ from saakshya.analyse.policy import (
     CaseAnalysisConfig,
     PolicyReport,
     RuleResult,
-    analyse_policy,
+    analyse_policy_detailed,
     evaluate_policy,
     flagged_reasons,
     interim_loss,
     load_case_config,
     policy_thresholds,
+    proposal_assumptions,
 )
 from saakshya.audit import append_event
 from saakshya.case_config import case_config_path
@@ -116,6 +117,25 @@ def parse_bid(value: object) -> Decimal:
 
 def _bid_text(bid: Decimal | None) -> str | None:
     return None if bid is None else format(bid, "f")
+
+
+_OVER_RE = re.compile(r"[0-9]{1,4}(?:\.[0-9]{1,2})?")
+
+
+def parse_oversubscription(value: object) -> Decimal:
+    """Expected QIB oversubscription in times: a plain decimal string from 1 to 9999.99."""
+    if isinstance(value, Decimal):
+        text = format(value, "f") if value.is_finite() else str(value)
+    elif isinstance(value, str):
+        text = value
+    else:
+        raise ValueError(f"oversubscription must be a decimal string, not {type(value).__name__}")  # noqa: TRY004
+    if not _OVER_RE.fullmatch(text):
+        raise ValueError(f"oversubscription {text!r} must be a plain number of times like 25 or 12.5")
+    over = Decimal(text)
+    if over < 1:
+        raise ValueError(f"oversubscription must be at least 1 time, got {text}")
+    return over
 
 
 @dataclass
@@ -211,6 +231,7 @@ def run_analysis(
     *,
     extraction_run: str | None = None,
     bid: Decimal | None = None,
+    oversubscription: Decimal | None = None,
     actor: str = ACTOR,
     settings: Settings | None = None,
 ) -> AnalysisRun:
@@ -225,17 +246,30 @@ def run_analysis(
         raise UnknownRunError(f"case {case_slug!r} has no finished extraction run {extraction_run!r}")
     if bid is not None:
         bid = parse_bid(bid)
+    if oversubscription is not None:
+        oversubscription = parse_oversubscription(oversubscription)
     case_id, as_of, stage = case.id, case.as_of, case.lifecycle_stage
+    profile = case.issue_profile
     analysis_id = _new_analysis_id(session)
+    # Apply the case defaults before the started event, so the audit trail names the bid
+    # and oversubscription the analysis actually used.
+    case_cfg = load_case_config(case_config_path(settings, case_slug))
+    if bid is None and case_cfg.default_bid is not None:
+        bid = parse_bid(format(case_cfg.default_bid, "f"))
+    assumptions_preview = proposal_assumptions(case_cfg, oversubscription)
     append_event(
         session, case_id=case_id, actor=actor, action="analysis.started",
         entity_type="analysis", entity_id=analysis_id,
-        after={"extraction_run": extraction_run, "bid_amount": _bid_text(bid)},
+        after={
+            "extraction_run": extraction_run, "bid_amount": _bid_text(bid),
+            "oversubscription": _bid_text(assumptions_preview.get("oversubscription")),
+        },
     )  # fmt: skip
     session.commit()
     try:
         ctx = _context(session, settings, case)
         cfg = settings.config_dir
+        assumptions = proposal_assumptions(ctx.case_cfg, oversubscription)
         facts = resolve_facts(
             session, case_id, extraction_run, ctx.catalog,
             admissibility=load_admissibility(cfg / "admissibility.yaml"),
@@ -257,9 +291,11 @@ def run_analysis(
         metrics = compute_metrics(
             ctx.specs, facts, ctx.periods,
             cme=cme_values(ctx.cme) if ctx.cme else None, bid=bid,
-            thresholds=thr, doc_labels=ctx.labels, threshold_units=units,
+            thresholds=thr, doc_labels=ctx.labels, threshold_units=units, assumptions=assumptions,
         )  # fmt: skip
-        policy = evaluate_policy(ctx.rules, facts, metrics, ctx.cme, ctx.case_cfg, as_of)
+        policy = evaluate_policy(
+            ctx.rules, facts, metrics, ctx.cme, ctx.case_cfg, as_of, issue_profile=profile
+        )
         adm = load_admissibility(cfg / "admissibility.yaml")
         inadmissible = [
             (d.id, why)
@@ -267,11 +303,16 @@ def run_analysis(
             for ok, why in [document_admissible(d, case, adm)]
             if not ok
         ]
-        items = build_exceptions(facts, metrics, policy, inadmissible, ctx.catalog, case.issue_profile)
+        items = build_exceptions(
+            facts, metrics, policy, inadmissible, ctx.catalog, case.issue_profile,
+            cme_warnings=ctx.cme.warnings if ctx.cme else (),
+        )  # fmt: skip
         fingerprint = inputs_fingerprint(ctx)
         run = AnalysisRun(
             id=analysis_id, case_id=case_id, extraction_run_id=extraction_run,
             lifecycle_stage=stage, as_of=as_of, bid_amount=_bid_text(bid),
+            oversubscription=_bid_text(assumptions.get("oversubscription")),
+            gmp=_bid_text(assumptions.get("gmp")),
             conclusion=policy.conclusion, provisional=policy.provisional,
         )  # fmt: skip
         session.add(run)
@@ -287,6 +328,7 @@ def run_analysis(
             entity_type="analysis", entity_id=analysis_id,
             after={
                 "extraction_run": extraction_run, "bid_amount": _bid_text(bid),
+                "oversubscription": _bid_text(assumptions.get("oversubscription")),
                 "conclusion": policy.conclusion, "provisional": policy.provisional,
                 "inputs": fingerprint,
                 "overrides_applied": applied,
@@ -458,11 +500,48 @@ def what_if(
     *,
     actor: str,
     settings: Settings | None = None,
+    oversubscription: Decimal | str | None = None,
 ) -> PolicyReport:
     """Recompute the bid-dependent metrics and the policy for `bid` from the latest persisted
     analysis. Nothing is stored except one `policy.what_if` audit event (committed); the
     analysis itself is not touched. The CME file is read again."""
+    return what_if_detailed(
+        session, case_slug, bid, actor=actor, settings=settings, oversubscription=oversubscription
+    )[0]
+
+
+SIZING_METRICS = (
+    "application_shares", "application_amount", "expected_allotment_amount",
+    "expected_allotment_shares", "bank_holding_pct", "industry_exposure_after_allotment",
+    "aggregate_ipo_headroom", "full_book_at_upper", "max_permissible_bid", "max_bid_industry_cap",
+    "max_bid_holding_cap", "expected_listing_gain",
+)  # fmt: skip
+
+
+def sizing_view(metrics: list[MetricResult], assumptions: dict[str, Decimal]) -> dict:
+    """The proposal's sizing figures as display strings, for the what-if panel."""
+    by_id = {m.metric_id: m for m in metrics if m.period is None}
+    return {
+        "oversubscription": _bid_text(assumptions.get("oversubscription")),
+        "metrics": {
+            k: {"display": by_id[k].display, "status": by_id[k].status, "unit": by_id[k].unit}
+            for k in SIZING_METRICS if k in by_id
+        },
+    }
+
+
+def what_if_detailed(
+    session: Session,
+    case_slug: str,
+    bid: Decimal | str,
+    *,
+    actor: str,
+    settings: Settings | None = None,
+    oversubscription: Decimal | str | None = None,
+) -> tuple[PolicyReport, dict]:
+    """`what_if`, also returning the sizing view (see `sizing_view`)."""
     bid = parse_bid(bid)
+    over = None if oversubscription is None else parse_oversubscription(oversubscription)
     settings = settings or get_settings()
     case = _case(session, case_slug)
     run = latest_analysis(session, case_slug)
@@ -470,9 +549,12 @@ def what_if(
         raise LookupError(f"case {case_slug!r} has no analysis; run analyse first")
     loaded = load_analysis(session, run.id)
     ctx = _context(session, settings, case)
-    report = analyse_policy(
+    if over is None and run.oversubscription is not None:
+        over = Decimal(run.oversubscription)
+    assumptions = proposal_assumptions(ctx.case_cfg, over)
+    report, metrics = analyse_policy_detailed(
         ctx.rules, ctx.specs, loaded.facts, ctx.periods, ctx.cme, bid, ctx.case_cfg, run.as_of,
-        doc_labels=ctx.labels,
+        doc_labels=ctx.labels, assumptions=assumptions, issue_profile=case.issue_profile,
     )  # fmt: skip
     now = inputs_fingerprint(ctx)
     then = _analysis_fingerprint(session, run.id)
@@ -484,6 +566,7 @@ def what_if(
         entity_type="analysis", entity_id=run.id,
         after={
             "bid_amount": _bid_text(bid),
+            "oversubscription": _bid_text(assumptions.get("oversubscription")),
             "statuses": {r.rule_id: r.status for r in report.results},
             "conclusion": report.conclusion,
             "inputs": now,
@@ -491,7 +574,7 @@ def what_if(
         },
     )  # fmt: skip
     session.commit()
-    return report
+    return report, sizing_view(metrics, assumptions)
 
 
 def _analysis_fingerprint(session: Session, analysis_id: str) -> dict | None:

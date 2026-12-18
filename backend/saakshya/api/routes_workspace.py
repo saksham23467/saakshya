@@ -444,7 +444,11 @@ def _utilisation(rules: PolicyRuleSet, metrics: list[MetricResult]) -> dict[str,
         if rule.comparator != "<=" or rule.threshold is None:
             continue
         m = mmap.get((rule.measure or "").removeprefix("metric."))
-        limit = Decimal(rule.threshold)
+        if rule.limit:
+            lm = mmap.get(rule.limit.removeprefix("metric."))
+            limit = lm.result if lm is not None and lm.result is not None else Decimal(0)
+        else:
+            limit = Decimal(rule.threshold)
         if m is None or m.result is None or m.status not in ("OK", "REVIEW") or limit <= 0:
             out[rule.id] = None
             continue

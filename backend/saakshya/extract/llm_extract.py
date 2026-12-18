@@ -405,6 +405,7 @@ def extract_with_llm(
     if case is None:
         raise ValueError(f"no case {case_id}")
     specs = fields if fields is not None else catalog.for_profile(case.issue_profile)
+    specs = [s for s in specs if not s.rule_only]
     periods = periods if periods is not None else case_periods(session, case_id)
     extractor = f"llm:{provider.name}:{provider.model}"
     index = index if index is not None else PageIndex.build(session, case_id)

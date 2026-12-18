@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Literal
@@ -24,6 +24,7 @@ from saakshya.analyse.facts import Fact, not_applicable_text
 from saakshya.analyse.metrics import MetricResult
 from saakshya.domain import Unit
 from saakshya.output_map import OutputMap
+from saakshya.render.bank_note import NoteContext, special_lines
 from saakshya.render.narrative import (
     DETERMINISTIC_SECTIONS,
     FALLBACK_TEXT,
@@ -39,7 +40,7 @@ from saakshya.render.style import (
 )
 from saakshya.render.working import Lookups, text_for
 
-LineTag = Tag | Literal["IC"]
+LineTag = Tag | Literal["IC", "TEMPLATE"]
 _USABLE = ("OK", "REVIEW")
 _PLACEHOLDER = re.compile(r"\{\{\s*([^{}]*?)\s*\}\}")
 _BULLET = re.compile(r"^-\s*(.*?):\s*(\{\{[^{}]*\}\})\s*$")
@@ -47,16 +48,18 @@ _IST = timedelta(hours=5, minutes=30)
 MAX_TEXT = 700
 TRUNCATED = "\u2026 (truncated; see source)"
 MAX_MEASURE = 160
-_SHOWN_UNITS = (Unit.INR_crore, Unit.INR_per_share, Unit.percent, Unit.ratio)
+_SHOWN_UNITS = (Unit.INR_crore, Unit.INR_per_share, Unit.percent, Unit.ratio, Unit.shares, Unit.count)
 NOT_AVAILABLE = "[not available]"
 TAG_NAMES: dict[str, str] = {
     "EXTRACTED": "[EXTRACTED]",
     "CALCULATED": "[CALCULATED]",
     "AI_NARRATIVE": "[AI NARRATIVE]",
     "IC": "[IC TO FILL]",
+    "TEMPLATE": "[TEMPLATE]",
     "EXCEPTION": "[EXCEPTION]",
 }
 IC_COLOUR = "555555"
+TEMPLATE_COLOUR = "37474F"
 
 
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -128,7 +131,7 @@ def header_text(note: Note) -> str:
 # --- values ---------------------------------------------------------------------------------
 
 
-def _num(value: str, unit: Unit) -> str | None:
+def _num(value: str, unit: Unit, *, prospectus: bool = False) -> str | None:
     try:
         d = Decimal(value)
     except InvalidOperation:
@@ -137,15 +140,29 @@ def _num(value: str, unit: Unit) -> str | None:
         return None
     if unit in (Unit.shares, Unit.count):
         return f"{d.quantize(Decimal(1), ROUND_HALF_UP):,}"
+    if prospectus and unit == Unit.INR_crore:
+        # A restated figure converted from ₹ million is exact at 3 decimals
+        # (3,626.48 million = 362.648 crore). Rounding that to 362.65 would not
+        # reconcile to the prospectus. Calculated amounts stay at 2 decimals.
+        thousandths = d.quantize(Decimal("0.001"), ROUND_HALF_UP)
+        hundredths = d.quantize(Decimal("0.01"), ROUND_HALF_UP)
+        if d == thousandths and thousandths != hundredths:
+            return f"{thousandths:,.3f}"
     return f"{d.quantize(Decimal('0.01'), ROUND_HALF_UP):,}"
 
 
-def show_value(value: str, unit: Unit | str) -> str:
-    """Display text of an extracted value: grouped and rounded to 2 places (display only)."""
+def show_value(value: str, unit: Unit | str, *, prospectus: bool = False) -> str:
+    """Display text of a value. Calculated amounts round to 2 places. A prospectus
+    amount that is exact at 3 decimals keeps those 3, so it still ties to the RHP."""
     unit = Unit(unit)
-    if unit in (Unit.date, Unit.text):
+    if unit == Unit.date:
+        try:
+            return f"{date.fromisoformat(value):%d %b %Y}"
+        except ValueError:
+            return value
+    if unit == Unit.text:
         return value if len(value) <= MAX_TEXT else value[:MAX_TEXT] + TRUNCATED
-    n = _num(value, unit)
+    n = _num(value, unit, prospectus=prospectus)
     if n is None:
         return value
     sign, mag = ("-", n[1:]) if n.startswith("-") else ("", n)
@@ -170,12 +187,24 @@ _SUFFIX = {"latest_fy": "latest FY", "prev": "previous period"}
 _OTHER_REF = re.compile(r"\b(cme|proposal):([a-z_][a-z0-9_]*)|\bthreshold:([A-Z]+(?:/[A-Z0-9.]*[A-Z0-9])+)")
 CME_LABELS = {
     "issuer_existing_holding": "Existing holding in the issuer (CME)",
+    "issuer_existing_shares": "Issuer existing shares (CME)",
     "issuer_utilised": "Issuer exposure utilised (CME)",
     "industry_exposure_existing": "Industry exposure (CME)",
     "annual_ipo_utilised": "Annual IPO limit utilised (CME)",
     "equity_cme_utilised": "Equity CME utilised (CME)",
+    "bank_net_worth": "Bank net worth (CME)",
+    "capital_and_reserves": "Paid-up capital and reserves (CME)",
+    "capital_funds": "Capital funds (CME)",
+    "mainboard_ipo_exposure": "Mainboard IPO exposure (CME)",
+    "sme_ipo_exposure": "SME IPO exposure (CME)",
+    "direct_cme_exposure": "Direct capital market exposure (CME)",
+    "overall_cme_exposure": "Overall capital market exposure (CME)",
 }
-PROPOSAL_LABELS = {"bid_amount": "Proposed bid"}
+PROPOSAL_LABELS = {
+    "bid_amount": "Proposed bid",
+    "oversubscription": "Expected QIB oversubscription",
+    "gmp": "Grey market premium",
+}
 COMPLIANCE_SECTION = "Compliance Status"
 
 
@@ -265,7 +294,7 @@ class _Filler:
             f = self.facts.get((ident, period))
             if f is None or f.status not in _USABLE or f.value is None:
                 return NOT_AVAILABLE, True, None
-            txt = show_value(f.value, f.unit)
+            txt = show_value(f.value, f.unit, prospectus=True)
             if f.status == "REVIEW":
                 return f"{txt} (under review)", True, self.fact_cite(f)
             return txt, TRUNCATED in txt, self.fact_cite(f)
@@ -334,7 +363,7 @@ class _Filler:
             if f not in usable:
                 txt = NOT_AVAILABLE
             else:
-                txt = show_value(f.value, f.unit)  # type: ignore[arg-type]
+                txt = show_value(f.value, f.unit, prospectus=True)  # type: ignore[arg-type]
                 exc = exc or TRUNCATED in txt
                 if f.status == "REVIEW":
                     txt += " (under review)"
@@ -367,9 +396,13 @@ class _Filler:
                 cites.append(c)
         return NoteLine("CALCULATED", label, " \u00b7 ".join(parts), tuple(cites), exc)
 
-    def rule_line(self, ref: str) -> NoteLine:
+    def rule_line(self, ref: str, ctx: NoteContext | None = None) -> NoteLine:
         rid = ref[len("rule:") :]
         r = self.rules.get(rid)
+        spec = next((x for x in (ctx.rules.rules if ctx and ctx.rules else []) if x.id == rid), None)
+        if r is None and spec is not None and ctx is not None and ctx.profile not in spec.applies_to:
+            return NoteLine("CALCULATED", f"{rid} {spec.title}",
+                            f"not applicable to a {ctx.profile} issue", (), False, True)  # fmt: skip
         if r is None:
             return NoteLine("CALCULATED", rid, f"{NOT_AVAILABLE} \u2013 rule not evaluated", (), True)
         measure = r.measure_display if r.measure_display is not None else "n/a"
@@ -380,6 +413,10 @@ class _Filler:
         else:
             thr = f"{r.comparator} {r.threshold}" if r.threshold is not None else "n/a"
         text = f"{r.status} \u00b7 measure {measure} \u00b7 threshold {thr}"
+        if r.reasons and r.reasons[0] != MASKED_TEXT and r.status in ("PASS", "FAIL", "MANUAL_REVIEW"):
+            text += f" \u00b7 {r.reasons[0]}"
+        if spec is not None and spec.policy_ref:
+            text += f" \u00b7 {spec.policy_ref}"
         cite = (f"Saakshya calculation (policy rule {rid})",)
         return NoteLine("CALCULATED", f"{rid} {r.title}", text, cite, r.status != "PASS")
 
@@ -473,11 +510,13 @@ def build_note(
     specs=None,
     narrative_source: str = "RHP",
     masked: bool = False,
+    context: NoteContext | None = None,
 ) -> Note:
     """`masked`: build the internal-tier note from a masked analysis (`access.mask_analysis`);
     the narratives are the ones drafted from the full analysis, and their placeholders fill
     from the masked one, so a DCM-only metric fills as `MASKED_TEXT`."""
     fl = _Filler(analysis, lookups, catalog, specs)
+    ctx = context or NoteContext()
     conclusion = conclusion_text(analysis)
     sections: list[NoteSectionModel] = []
     for sec in output_map.note_sections:
@@ -485,6 +524,11 @@ def build_note(
         lines = _narrative_lines(res, fl, narrative_source) if res is not None else []
         if sec.name == COMPLIANCE_SECTION:
             lines.append(_bid_line(analysis, masked))
+            if analysis.run.oversubscription:
+                lines.append(NoteLine(
+                    "CALCULATED", "Expected QIB oversubscription (as analysed)",
+                    f"{Decimal(analysis.run.oversubscription).normalize():f} times", ("analysis input",),
+                ))  # fmt: skip
         shown = (
             {m.group(1) for s in res.sentences for m in _PLACEHOLDER.finditer(s.text)}
             if res is not None and res.status == "fallback" else set()
@@ -503,9 +547,11 @@ def build_note(
             elif kind == "metric":
                 lines.append(fl.metric_line(ref))
             elif kind == "rule":
-                lines.append(fl.rule_line(ref))
+                lines.append(fl.rule_line(ref, ctx))
             elif kind == "text":
                 lines.append(NoteLine("IC", None, rest))
+            elif kind == "special":
+                lines.extend(special_lines(rest, fl, analysis, ctx, case_name))
         for ln in lines:
             ln.refs = fl.refs_of(ln.citations)
         sections.append(NoteSectionModel(sec.name, lines, res.status if res is not None else None))
@@ -571,7 +617,9 @@ def section_sources(section: NoteSectionModel) -> list[str]:
 
 
 def _colour(tag: str) -> str:
-    return IC_COLOUR if tag == "IC" else TAG_COLOURS[tag]  # type: ignore[index]
+    if tag == "IC":
+        return IC_COLOUR
+    return TEMPLATE_COLOUR if tag == "TEMPLATE" else TAG_COLOURS[tag]  # type: ignore[index]
 
 
 def _ic_text(ln: NoteLine) -> str:
@@ -674,6 +722,8 @@ _FONT_CANDIDATES = (
     "C:/Windows/Fonts/arial.ttf",
     "C:/Windows/Fonts/Nirmala.ttc",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+    "/Library/Fonts/Arial Unicode.ttf",
 )
 
 

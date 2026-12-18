@@ -76,11 +76,14 @@ class RunView:
     conclusion: str | None
     provisional: bool
     created_at: datetime
+    oversubscription: str | None = None
+    gmp: str | None = None
 
     @classmethod
     def of(cls, run) -> RunView:
         return cls(run.id, run.case_id, run.extraction_run_id, run.lifecycle_stage, run.as_of,
-                   run.bid_amount, run.conclusion, run.provisional, run.created_at)  # fmt: skip
+                   run.bid_amount, run.conclusion, run.provisional, run.created_at,
+                   getattr(run, "oversubscription", None), getattr(run, "gmp", None))  # fmt: skip
 
 
 def _mask_metric(m: MetricResult) -> MetricResult:
@@ -148,7 +151,7 @@ def mask_analysis(
         )
         for i, e in analysis.exceptions
     ]
-    run = replace(RunView.of(analysis.run), bid_amount=None)
+    run = replace(RunView.of(analysis.run), bid_amount=None, oversubscription=None, gmp=None)
     return type(analysis)(run, analysis.facts, metrics, policy, exceptions)  # type: ignore[arg-type]
 
 
@@ -194,10 +197,13 @@ def mask_hidden_documents(analysis: LoadedAnalysis, hidden_doc_ids: frozenset[in
     return type(analysis)(analysis.run, facts, metrics, analysis.policy, analysis.exceptions)  # type: ignore[arg-type]
 
 
+_DCM_PROPOSAL_KEYS = frozenset({"bid_amount", "oversubscription", "gmp"})
+
+
 def _mask_bid_keys(obj):
     if isinstance(obj, dict):
         return {
-            k: (MASKED_TEXT if k == "bid_amount" and v is not None else _mask_bid_keys(v))
+            k: (MASKED_TEXT if k in _DCM_PROPOSAL_KEYS and v is not None else _mask_bid_keys(v))
             for k, v in obj.items()
         }
     if isinstance(obj, list):

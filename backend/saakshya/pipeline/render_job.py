@@ -51,7 +51,7 @@ from saakshya.output_map import load_output_map
 from saakshya.pipeline.analyse_job import latest_analysis, load_analysis
 from saakshya.policy.rules import load_policy_rules
 from saakshya.render.narrative import NarrativeResult, draft_narrative
-from saakshya.render.note import build_note, write_docx, write_json, write_pdf
+from saakshya.render.note import NoteContext, build_note, write_docx, write_json, write_pdf
 from saakshya.render.recalc import verify_recalc
 from saakshya.render.reports import (
     AUDIT_COLUMNS,
@@ -120,13 +120,14 @@ def _audit_masker(dcm: frozenset[str], hidden: frozenset[str]):
 def _write_pack(
     folder: Path, version: int, analysis, *, omap, specs, periods, rules, lookups, narratives,
     synthetic: bool, issuer: str, case_slug: str, catalog, dismissals, masked: bool,
+    profile: str = "mainboard", cme=None, case_cfg=None,
 ):  # fmt: skip
     """Write the Working (recalculated: a mismatch refuses the render), the note (.docx, .pdf,
     .json) and the exception report (.json, .pdf) of one tier into `folder`."""
     wb = folder / f"IPO_Working_v{version}.xlsx"
     model = build_working(
         analysis, omap, specs, periods, synthetic=synthetic, rules=rules, lookups=lookups,
-        masked=masked,
+        masked=masked, profile=profile,
     )  # fmt: skip
     expected = write_working(model, wb)
     recalc = verify_recalc(wb, expected)
@@ -140,6 +141,8 @@ def _write_pack(
     note = build_note(
         analysis, omap, narratives, version=version, synthetic=synthetic,
         case_name=issuer, lookups=lookups, catalog=catalog, specs=specs, masked=masked,
+        context=NoteContext(rules=rules, cme=None if masked else cme, case_cfg=case_cfg,
+                            profile=profile),
     )  # fmt: skip
     write_docx(note, folder / f"IC_Note_v{version}.docx")
     write_pdf(note, folder / f"IC_Note_v{version}.pdf")
@@ -228,10 +231,14 @@ def render_outputs(
             session, settings, case, analysis, omap, catalog, specs, provider_name
         )
         dismissals = load_dismissals(session, analysis)
+        from saakshya.pipeline.analyse_job import _context
+
+        actx = _context(session, settings, case)
         common = {
             "omap": omap, "specs": specs, "periods": periods, "rules": rules,
             "narratives": narratives, "synthetic": synthetic, "issuer": issuer,
-            "case_slug": case_slug, "catalog": catalog,
+            "case_slug": case_slug, "catalog": catalog, "profile": case.issue_profile.value,
+            "cme": actx.cme, "case_cfg": actx.case_cfg,
         }  # fmt: skip
         recalc = _write_pack(tmp, version, analysis, lookups=lookups, dismissals=dismissals,
                              masked=False, **common)  # fmt: skip
