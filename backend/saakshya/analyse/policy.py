@@ -29,7 +29,7 @@ from saakshya.analyse.metrics import (
     format_value,
 )
 from saakshya.catalog import OfferStructure
-from saakshya.domain import Unit
+from saakshya.domain import IssueProfile, Unit
 from saakshya.policy.rules import PolicyRule, PolicyRuleSet
 
 RuleStatus = Literal["PASS", "FAIL", "MANUAL_REVIEW", "CONDITIONAL"]
@@ -46,6 +46,26 @@ _NEAR_LIMIT = Decimal("0.1")
 _UNUSABLE = ("MISSING", "INADMISSIBLE", "CONFLICT")
 
 
+class Attestation(BaseModel):
+    """A named reviewer's confirmation of a condition no offer document can evidence."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    by: str
+    at: date
+    note: str
+
+
+class MarketIndicator(BaseModel):
+    """An unofficial market indicator a reviewer enters, with its source and time."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    value: Decimal
+    source: str
+    retrieved_at: datetime
+
+
 class CaseAnalysisConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -55,6 +75,12 @@ class CaseAnalysisConfig(BaseModel):
     rating_licence_cleared: bool = False
     cme_max_age_days: int = 92  # the CME is quarterly
     offer_structure: OfferStructure
+    tech_led: bool = False  # the IC's classification (IP/EQ/4.2.3 needs 2 years, not 3)
+    # The proposal's assumptions, used when the analysis or what-if does not set them.
+    default_bid: Decimal | None = None
+    expected_oversubscription: Decimal | None = None
+    gmp: MarketIndicator | None = None
+    attestations: dict[str, Attestation] = {}
 
 
 def load_case_config(path: Path | str) -> CaseAnalysisConfig:
@@ -90,7 +116,7 @@ def policy_thresholds(rules: PolicyRuleSet) -> tuple[dict[str, Decimal], dict[st
     for r in rules.rules:
         if r.threshold is not None and r.comparator != "rating_at_least":
             thr[r.id] = Decimal(r.threshold)
-            units[r.id] = r.unit
+            units[r.id] = r.threshold_unit_or_unit
     return thr, units
 
 
@@ -105,15 +131,54 @@ def analyse_policy(
     as_of: datetime,
     *,
     doc_labels: dict[int, str] | None = None,
+    assumptions: dict[str, Decimal] | None = None,
+    issue_profile: IssueProfile = IssueProfile.mainboard,
 ) -> PolicyReport:
     """Compute the metrics for this bid, then evaluate the rules."""
+    return analyse_policy_detailed(
+        rules, specs, facts, periods, cme, bid, case_cfg, as_of,
+        doc_labels=doc_labels, assumptions=assumptions, issue_profile=issue_profile,
+    )[0]  # fmt: skip
+
+
+def analyse_policy_detailed(
+    rules: PolicyRuleSet,
+    specs: list[MetricSpec],
+    facts: list[Fact],
+    periods: list[str],
+    cme: CmeInputs | None,
+    bid: Decimal | None,
+    case_cfg: CaseAnalysisConfig,
+    as_of: datetime,
+    *,
+    doc_labels: dict[int, str] | None = None,
+    assumptions: dict[str, Decimal] | None = None,
+    issue_profile: IssueProfile = IssueProfile.mainboard,
+) -> tuple[PolicyReport, list[MetricResult]]:
+    """As `analyse_policy`, also returning the metrics it computed."""
     thr, units = policy_thresholds(rules)
     metrics = compute_metrics(
         specs, facts, periods,
         cme=cme_values(cme) if cme else None,
         bid=bid, thresholds=thr, doc_labels=doc_labels, threshold_units=units,
+        assumptions=assumptions,
     )  # fmt: skip
-    return evaluate_policy(rules, facts, metrics, cme, case_cfg, as_of)
+    report = evaluate_policy(rules, facts, metrics, cme, case_cfg, as_of, issue_profile=issue_profile)
+    return report, metrics
+
+
+def proposal_assumptions(
+    case_cfg: CaseAnalysisConfig, oversubscription: Decimal | None = None
+) -> dict[str, Decimal]:
+    """The proposal's assumptions besides the bid: expected QIB oversubscription (the given
+    one, else the case default) and the reviewer's grey-market premium, if entered."""
+    out: dict[str, Decimal] = {}
+    over = oversubscription if oversubscription is not None else case_cfg.expected_oversubscription
+    if over is not None:
+        out["oversubscription"] = over
+    if case_cfg.gmp is not None:
+        out["gmp"] = case_cfg.gmp.value
+    return out
 
 
 # --- helpers ---------------------------------------------------------------------------------
@@ -252,12 +317,13 @@ def _fy_key(period: str) -> int:
     return int(period[2:])
 
 
-def _profit_rule(rule: PolicyRule, facts: list[Fact]) -> RuleResult:
+def _profit_rule(rule: PolicyRule, facts: list[Fact], tech_led: bool = False) -> RuleResult:
+    years = (rule.years_tech_led if tech_led and rule.years_tech_led else rule.years) or 3
     groups: dict[str, list[Fact]] = {}
     for f in facts:
         if f.field_id == "financial.pat" and f.period and f.period.startswith("FY"):
             groups.setdefault(f.period, []).append(f)
-    fys = sorted(groups, key=_fy_key, reverse=True)[:3]
+    fys = sorted(groups, key=_fy_key, reverse=True)[:years]
     lines = tuple(_fact_line(groups[p][0], "financial.pat") for p in fys)
     base = {
         "rule_id": rule.id, "title": rule.title, "threshold": rule.threshold,
@@ -269,12 +335,12 @@ def _profit_rule(rule: PolicyRule, facts: list[Fact]) -> RuleResult:
             status="MANUAL_REVIEW", measure_display=shown, reasons=tuple(reasons), **base
         )
 
-    if len(fys) < 3:
-        return review(["fewer than three complete restated financial years available"])
+    if len(fys) < years:
+        return review([f"fewer than {years} complete restated financial years available"])
     mr: list[str] = [f"duplicate financial.pat facts for {p}" for p in fys if len(groups[p]) > 1]
     keys = [_fy_key(p) for p in fys]
     if any(a - b != 1 for a, b in pairwise(keys)):
-        mr.append(f"the three most recent years are not consecutive ({', '.join(fys)})")
+        mr.append(f"the {years} most recent years are not consecutive ({', '.join(fys)})")
     if mr:
         return review(mr)
     pats = {p: groups[p][0] for p in fys}
@@ -308,6 +374,8 @@ def _profit_rule(rule: PolicyRule, facts: list[Fact]) -> RuleResult:
     loss = interim_loss(facts)
     if loss:
         notes.append(f"interim loss {loss} (stub period; outside the full-year test)")
+    if tech_led and rule.years_tech_led:
+        notes.append(f"technology-led issuer: {years} years tested (IC classification)")
     bad = [y for y in fys if Decimal(pats[y].value) <= 0]  # type: ignore[arg-type]
     if bad:
         return RuleResult(
@@ -341,11 +409,16 @@ def _line_value(m: MetricResult, prefix: str) -> str | None:
     return None
 
 
+def _unit_word(unit: Unit) -> str:
+    return "crore" if unit == Unit.INR_crore else ("%" if unit == Unit.percent else "")
+
+
 def _metric_rule(
     rule: PolicyRule, mmap, cme, case_cfg, effective_problem, cme_problem=None
 ) -> RuleResult:
     mid = (rule.measure or "").removeprefix("metric.")
     m = mmap.get(mid)
+    lm = mmap.get(rule.limit.removeprefix("metric.")) if rule.limit else None
     mr: list[str] = []
     if effective_problem:
         mr.append(effective_problem)
@@ -353,20 +426,14 @@ def _metric_rule(
         mr.append(cme_problem)
     if rule.id == "IP/EQ/4.3.1" and not case_cfg.industry_mapping_confirmed_by:
         mr.append("industry mapping to the Bank's taxonomy not confirmed")
-    if rule.id == "IP/EQ/4.2.5" and (
-        cme is None or not cme.confirmed.get("issuer_existing_holding")
+    if "cme.issuer_existing_shares" in rule.inputs and (
+        cme is None or not cme.confirmed.get("issuer_existing_shares")
     ):
         mr.append("existing holding of the Bank in this issuer not confirmed in the CME statement")
-        if cme is not None and "possible" in cme.sources.get("issuer_existing_holding", ""):
-            mr.append(cme.sources["issuer_existing_holding"])
-    if (
-        cme is not None
-        and rule.id in cme.limits
-        and rule.threshold is not None
-        and cme.limits[rule.id] != Decimal(rule.threshold)
-    ):
-        mr.append(f"CME limit differs from policy ({cme.limits[rule.id]} vs {rule.threshold})")
-    lines = m.inputs if m is not None else ()
+        if cme is not None and "possible" in cme.sources.get("issuer_existing_shares", ""):
+            mr.append(cme.sources["issuer_existing_shares"])
+    lines = (*(m.inputs if m is not None else ()), *(lm.inputs if lm is not None else ()))
+    lines = tuple(dict.fromkeys(lines))
     value: Decimal | None = None
     display: str | None = None
     if m is None:
@@ -377,8 +444,23 @@ def _metric_rule(
             mr.append(f"needs review: {m.reason}")
     else:
         mr.append(m.reason or m.display)
+    thr: Decimal | None = Decimal(rule.threshold) if rule.threshold is not None else None
+    limit_text = None
+    if rule.limit:
+        if lm is None:
+            mr.append(f"limit {rule.limit} not computed")
+            thr = None
+        elif lm.status in ("OK", "REVIEW") and lm.result is not None:
+            thr = lm.result
+            limit_text = f"{lm.display} crore ({rule.threshold}% of the base)"
+            if lm.status == "REVIEW":
+                mr.append(f"limit needs review: {lm.reason}")
+        else:
+            mr.append(lm.reason or lm.display)
+            thr = None
     base = {
-        "rule_id": rule.id, "title": rule.title, "measure_display": display, "threshold": rule.threshold,
+        "rule_id": rule.id, "title": rule.title, "measure_display": display,
+        "threshold": (format_value(thr, Unit.INR_crore) if rule.limit and thr is not None else rule.threshold),
         "comparator": rule.comparator, "inputs": tuple(lines),
     }  # fmt: skip
     if rule.status == "CONDITIONAL" and not effective_problem:
@@ -386,36 +468,54 @@ def _metric_rule(
             status="CONDITIONAL", reasons=tuple(rule.conditional_when) or ("applies after allotment",),
             **base,
         )  # fmt: skip
-    if mr or value is None:
+    if mr or value is None or thr is None:
         return RuleResult(status="MANUAL_REVIEW", reasons=tuple(mr), **base)
-    assert m is not None and rule.threshold is not None
-    thr = Decimal(rule.threshold)
+    assert m is not None
     ok = _OPS[rule.comparator](value, thr)
-    unit = "crore" if m.unit == Unit.INR_crore else ("%" if m.unit == Unit.percent else "")
-    existing = _line_value(m, "cme:")
-    bid = _line_value(m, "proposal:")
+    unit = _unit_word(m.unit)
+    shown_thr = limit_text or f"{rule.threshold} {unit}".strip()
+    existing = next((i.value for i in m.inputs if i.ref.startswith("cme:") and i.value is not None), None)
+    added = next((i for i in m.inputs if i.value is not None and i.ref.startswith(
+        ("proposal:", "metric:application", "metric:expected_allotment"))), None)  # fmt: skip
+    word = "allotment" if added is not None and "allotment" in added.ref else "application"
     sum_text = (
-        f"existing {existing} + bid {bid} = {display} "
-        if m.unit == Unit.INR_crore and existing is not None and bid is not None
-        else f"{display} "
+        f"existing {existing} + {word} {added.value} = {display} "
+        if m.unit == Unit.INR_crore and existing is not None and added is not None
+        else f"{display} {unit} ".replace(" %", "%")
     )
     near = False
     if ok:
-        reasons = (
-            f"{sum_text}within the {rule.comparator} {rule.threshold} {unit} test".replace(
-                "  ", " "
-            ),
-        )
-        if rule.comparator == "<=" and (rule.kind == "limit" or rule.id == "IP/EQ/4.3.1"):
+        reasons: tuple[str, ...] = (f"{sum_text}within the {rule.comparator} {shown_thr} test",)
+        if (rule.comparator in ("<=", "<") and rule.kind == "limit") or rule.id == "IP/EQ/4.3.1":
             headroom = thr - value
             near = headroom < thr * _NEAR_LIMIT
             reasons = (*reasons, f"headroom {format_value(headroom, m.unit)} {unit}".strip())
             if near:
                 reasons = (*reasons, "close to the limit (headroom under 10% of the limit)")
     else:
-        verb = "exceeds the limit of" if rule.comparator == "<=" else f"fails {rule.comparator}"
-        reasons = (f"{sum_text}{verb} {rule.threshold} {unit}".replace("  ", " "),)
+        verb = "exceeds the limit of" if rule.comparator in ("<=", "<") else f"fails {rule.comparator}"
+        reasons = (f"{sum_text}{verb} {shown_thr}",)
     return RuleResult(status="PASS" if ok else "FAIL", reasons=reasons, near_limit=near, **base)
+
+
+def _attested_rule(rule: PolicyRule, case_cfg: CaseAnalysisConfig, effective_problem) -> RuleResult:
+    base = {
+        "rule_id": rule.id, "title": rule.title, "threshold": None,
+        "comparator": rule.comparator, "inputs": (),
+    }  # fmt: skip
+    att = case_cfg.attestations.get(rule.id)
+    if effective_problem:
+        return RuleResult(status="MANUAL_REVIEW", measure_display=None, reasons=(effective_problem,), **base)
+    if att is None:
+        return RuleResult(
+            status="MANUAL_REVIEW", measure_display=None,
+            reasons=("needs a reviewer's attestation: the evidence is outside the offer documents",),
+            **base,
+        )  # fmt: skip
+    return RuleResult(
+        status="PASS", measure_display="Reviewer attestation",
+        reasons=(f"attested by {att.by} on {att.at}: {att.note}",), **base,
+    )  # fmt: skip
 
 
 def flagged_reasons(results) -> tuple[str, ...]:
@@ -434,6 +534,8 @@ def evaluate_policy(
     cme: CmeInputs | None,
     case_cfg: CaseAnalysisConfig,
     as_of: datetime,
+    *,
+    issue_profile: IssueProfile = IssueProfile.mainboard,
 ) -> PolicyReport:
     fmap = {(f.field_id, f.period): f for f in facts}
     mmap = {m.metric_id: m for m in metrics if m.period is None}
@@ -450,6 +552,11 @@ def evaluate_policy(
             cme_problem = f"CME as on {cme.as_on} older than {case_cfg.cme_max_age_days} days"
     results: list[RuleResult] = []
     for rule in rules.rules:
+        if issue_profile not in rule.applies_to:
+            continue
+        if rule.comparator == "attested":
+            results.append(_attested_rule(rule, case_cfg, effective_problem))
+            continue
         if rule.comparator == "rating_at_least":
             r = _rating_rule(rule, fmap, case_cfg, as_of)
             if effective_problem and r.status != "MANUAL_REVIEW":
@@ -459,7 +566,7 @@ def evaluate_policy(
             elif effective_problem:
                 r = RuleResult(**{**r.__dict__, "reasons": (effective_problem, *r.reasons)})
         elif rule.comparator == "all_positive":
-            r = _profit_rule(rule, facts)
+            r = _profit_rule(rule, facts, case_cfg.tech_led)
             if effective_problem:
                 r = RuleResult(
                     **{

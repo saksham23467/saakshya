@@ -15,14 +15,16 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from saakshya.analyse.metrics import load_metrics
 from saakshya.catalog import load_field_catalog
-from saakshya.domain import Unit
+from saakshya.domain import IssueProfile, Unit
 from saakshya.verify.gates import normalise_text
 
 _DECIMAL_RE = re.compile(r"^-?\d+(\.\d+)?$")
 _HEADING_RE = re.compile(r"^IP/EQ/\S+\s+[\u2013-]\s+[^.]*\.\s*")
-_UNTESTED_THRESHOLD = ("rating_at_least", "monitor", "all_positive")
+_UNTESTED_THRESHOLD = ("rating_at_least", "monitor", "all_positive", "attested")
 _PREFIXES = ("metric.", "cme.", "proposal.")
-Comparator = Literal[">=", ">", "<", "<=", "rating_at_least", "all_positive", "monitor"]
+Comparator = Literal[
+    ">=", ">", "<", "<=", "rating_at_least", "all_positive", "monitor", "attested"
+]
 
 
 class PolicyRule(BaseModel):
@@ -32,12 +34,20 @@ class PolicyRule(BaseModel):
     title: str
     kind: Literal["check", "limit"]
     status: Literal["ACTIVE", "CONDITIONAL"] = "ACTIVE"
+    applies_to: list[IssueProfile] = Field(default_factory=lambda: list(IssueProfile))
+    policy_ref: str | None = None  # section and page of the Bank's own policy document
     clause_text: str
     inputs: list[str] = Field(min_length=1)
     comparator: Comparator
     measure: str | None = None  # a catalog field id, or metric.<id>; the value the rule tests
+    # metric.<id> holding the limit amount, when the clause sets a percentage of the Bank's
+    # net worth or capital; the measure is compared with it instead of with the threshold.
+    limit: str | None = None
     threshold: str | None = None  # decimal string, or a rating such as "BBB-"
+    threshold_unit: Unit | None = None  # the threshold's own unit when it differs from `unit`
     unit: Unit
+    years: int | None = None  # all_positive: the number of most recent full years tested
+    years_tech_led: int | None = None  # ... for an issuer the IC classifies as technology-led
     manual_review_when: list[str] = Field(default_factory=list)
     conditional_when: list[str] = Field(default_factory=list)
     judgement_call: str | None = None
@@ -48,7 +58,15 @@ class PolicyRule(BaseModel):
         t = self.threshold
         if t is not None and self.comparator != "rating_at_least" and not _DECIMAL_RE.match(t):
             raise ValueError(f"{self.id}: threshold {t!r} must be a plain decimal string")
+        if self.comparator == "all_positive" and not self.years:
+            raise ValueError(f"{self.id}: all_positive needs years")
+        if self.limit is not None and not self.limit.startswith("metric."):
+            raise ValueError(f"{self.id}: limit must be metric.<id>")
         return self
+
+    @property
+    def threshold_unit_or_unit(self) -> Unit:
+        return self.threshold_unit or self.unit
 
 
 class PolicyRuleSet(BaseModel):
@@ -106,6 +124,8 @@ def load_policy_rules(
     }
     problems: list[str] = []
     for r in rs.rules:
+        if r.limit is not None and r.limit[len("metric."):] not in metric_ids:
+            problems.append(f"{r.id}: unknown limit {r.limit!r}")
         if r.measure is not None:
             if r.measure.startswith("metric."):
                 if r.measure[len("metric."):] not in metric_ids:

@@ -10,3 +10,5 @@ cme_max_age_days: 92
 # RHP p.79 ("The Issue"): the Issue consists of a Fresh Issue of up to 40,49,600 Equity Shares;
 # no Offer for Sale (cover page p.1: "OFFER FOR SALE SIZE ... NA").
 offer_structure: fresh_only
+default_bid: "1"
+expected_oversubscription: "2"

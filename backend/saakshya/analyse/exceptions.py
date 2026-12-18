@@ -51,6 +51,7 @@ def build_exceptions(
     inadmissible_docs: list[tuple[int, str]],
     catalog: FieldCatalog,
     profile: IssueProfile,
+    cme_warnings: tuple[str, ...] | list[str] = (),
 ) -> list[ExceptionItem]:
     critical = {s.id for s in catalog.for_profile(profile) if s.mandatory == "critical"}
     out: list[ExceptionItem] = []
@@ -79,6 +80,10 @@ def build_exceptions(
         if f.stale:
             add("stale_data", "medium", False, "field", f.field_id, f.period,
                 f"{w} is stale" + (f" ({why})" if why else ""))  # fmt: skip
+
+    for w in cme_warnings:
+        # the exposure statement disagrees with itself: a person decides which figure holds
+        add("conflict", "high", True, "document", "cme_summary", None, f"CME statement: {w}")
 
     for doc_id, reason in inadmissible_docs:
         add("stale_data", "low", False, "document", str(doc_id),

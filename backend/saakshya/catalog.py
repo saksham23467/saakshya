@@ -40,6 +40,9 @@ class FieldSpec(BaseModel):
     # Phrases that contain the label or an alias but mean something else ("Registrar of
     # Companies"); removed from a text before deciding whether it names the field.
     other_senses: list[str] = []
+    # Read only by the rule extractors: never sent to a model or hunted for, so adding such a
+    # field leaves every recorded prompt unchanged.
+    rule_only: bool = False
 
     @model_validator(mode="after")
     def _category_matches_id(self) -> "FieldSpec":

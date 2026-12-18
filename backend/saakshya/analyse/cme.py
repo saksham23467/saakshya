@@ -1,9 +1,10 @@
-"""Reader for the bank's current-market-exposure (CME) workbook.
+"""Reader for the bank's capital-market-exposure (CME) workbook.
 
-The workbook is synthetic. Row 1 of every sheet is the watermark and the header is on row 2.
-Only the figures the policy engine needs are read: industry exposure from the Holdings sheet,
-and the annual, overall and single-issuer utilisation and limits from the Limits sheet. Nothing
-here writes to the workbook.
+Row 1 of every sheet is the watermark and the header is on row 2. Read: the capital bases the
+policy's limits are set on (Capital sheet), the exposure by portfolio and the Bank's existing
+holding in the issuer under review (Exposure sheet), and the industry exposure and holdings
+list (Holdings sheet). Nothing here writes to the workbook. A blank or non-numeric cell is
+unknown, never zero.
 """
 
 import re
@@ -16,26 +17,49 @@ import openpyxl
 
 HEADER_ROW = 2
 _ASON_RE = re.compile(r"as on\s+(\d{1,2}-[A-Za-z]{3}-\d{4})", re.IGNORECASE)
+_ISSUER_RE = re.compile(r"^Issuer under review \(([^)]*)\)$", re.IGNORECASE)
+
+CAPITAL_KEYS = {
+    "net worth": "bank_net_worth",
+    "paid-up capital and reserves": "capital_and_reserves",
+    "capital funds (tier i + tier ii)": "capital_funds",
+}
+EXPOSURE_KEYS = {
+    "mainboard ipo investments": "mainboard_ipo_exposure",
+    "sme ipo investments": "sme_ipo_exposure",
+    "direct capital market exposure": "direct_cme_exposure",
+    "overall capital market exposure": "overall_cme_exposure",
+}
+REQUIRED = {
+    "Holdings": ("Issuer", "Industry", "Portfolio", "Cost (INR crore)"),
+    "Capital": ("Item", "INR crore"),
+    "Exposure": ("Item", "INR crore", "Shares"),
+}
+
+
+@dataclass(frozen=True)
+class HoldingRow:
+    issuer: str
+    industry: str
+    portfolio: str
+    cost: Decimal | None
 
 
 @dataclass(frozen=True)
 class CmeInputs:
     as_on: date
-    issuer_existing_holding: Decimal | None = None
-    issuer_utilised: Decimal | None = None
-    industry_exposure_existing: Decimal | None = None
-    annual_ipo_utilised: Decimal | None = None
-    equity_cme_utilised: Decimal | None = None
-    limits: dict[str, Decimal] = field(default_factory=dict)  # keyed by clause
+    values: dict[str, Decimal] = field(default_factory=dict)
+    holdings: tuple[HoldingRow, ...] = ()
     confirmed: dict[str, bool] = field(default_factory=dict)
     sources: dict[str, str] = field(default_factory=dict)
+    warnings: tuple[str, ...] = ()
+    net_worth_basis: str | None = None
 
-
-REQUIRED = {
-    "Holdings": ("Issuer", "Industry", "Cost (INR crore)"),
-    "Limits": ("Limit", "Clause", "Limit INR crore", "Utilised INR crore"),
-}
-_LABEL_RE = re.compile(r"\(([^)]*)\)")
+    def __getattr__(self, name: str):
+        # Attribute access to the figures (cme.bank_net_worth); unknown keys read as None.
+        if name.startswith("_") or name in {"values", "holdings", "confirmed", "sources"}:
+            raise AttributeError(name)
+        return self.__dict__.get("values", {}).get(name)
 
 
 _SYNONYMS = {"ltd": "limited", "pvt": "private"}
@@ -81,113 +105,108 @@ def read_cme(path: Path | str, *, issuer_label: str, bank_industry: str) -> CmeI
     wb = openpyxl.load_workbook(path, data_only=True)
     try:
         as_on = None
+        basis = None
         for row in wb["About"].iter_rows(values_only=True):
-            m = _ASON_RE.search(str(row[0] or ""))
+            text = str(row[0] or "")
+            m = _ASON_RE.search(text)
             if m:
                 as_on = datetime.strptime(m.group(1), "%d-%b-%Y").date()
+            if text.casefold().startswith("net worth basis:"):
+                basis = text.split(":", 1)[1].strip()
         if as_on is None:
             raise ValueError(f"{path}: no 'As on <date>' line on the About sheet")
+        for sheet in REQUIRED:
+            if sheet not in wb.sheetnames:
+                raise ValueError(f"{path}: no {sheet} sheet")
         holdings = _rows(wb["Holdings"])
-        limits_rows = _rows(wb["Limits"])
+        capital = _rows(wb["Capital"])
+        exposure = _rows(wb["Exposure"])
     finally:
         wb.close()
 
+    values: dict[str, Decimal] = {}
     sources: dict[str, str] = {}
-    limits: dict[str, Decimal] = {}
-    util: dict[str, Decimal | None] = {}
-    seen: set[str] = set()
-    issuer_row: int | None = None
+    warnings: list[str] = []
+    for sheet, rows, keys in (("Capital", capital, CAPITAL_KEYS), ("Exposure", exposure, EXPOSURE_KEYS)):
+        for n, r in rows:
+            key = keys.get(str(r.get("Item") or "").strip().casefold())
+            if key is None:
+                continue
+            if key in sources:
+                raise ValueError(f"CME {sheet} sheet: {r.get('Item')} appears more than once")
+            sources[key] = f"CME summary, {sheet} row {n}"
+            v = _dec(r.get("INR crore"))
+            if v is not None:
+                values[key] = v
+
+    # The issuer under review: its row must name this issuer and state the shares held.
     label = issuer_label.strip().casefold()
-    for n, r in limits_rows:
-        clause = str(r.get("Clause") or "").strip()
-        if clause:
-            if clause in seen:
-                raise ValueError(f"CME Limits sheet: clause {clause} appears more than once")
-            seen.add(clause)
-        lim = _dec(r.get("Limit INR crore"))
-        if lim is not None and clause:
-            limits[clause] = lim
-        used = _dec(r.get("Utilised INR crore"))
-        if clause == "IP/EQ/4.4.2":
-            util["annual_ipo_utilised"] = used
-            sources["annual_ipo_utilised"] = f"CME summary, Limits row {n}"
-        elif clause == "IP/EQ/4.4.3":
-            util["equity_cme_utilised"] = used
-            sources["equity_cme_utilised"] = f"CME summary, Limits row {n}"
-        elif clause == "IP/EQ/4.4.1":
-            m = _LABEL_RE.search(str(r.get("Limit") or ""))
-            if label and m and m.group(1).strip().casefold() == label:
-                util["issuer_utilised"] = used
-                issuer_row = n
-                sources["issuer_utilised"] = f"CME summary, Limits row {n}"
+    issuer_rows = [
+        (n, r) for n, r in exposure
+        if (m := _ISSUER_RE.match(str(r.get("Item") or "").strip())) and m.group(1).strip().casefold() == label
+    ]  # fmt: skip
+    confirmed = False
+    if len(issuer_rows) == 1:
+        n, r = issuer_rows[0]
+        shares = _dec(r.get("Shares"))
+        if shares is not None:
+            values["issuer_existing_shares"] = shares
+            sources["issuer_existing_shares"] = f"CME summary, Exposure row {n}"
+            confirmed = True
+
+    rows = [
+        HoldingRow(
+            str(r.get("Issuer") or "").strip(), str(r.get("Industry") or "").strip(),
+            str(r.get("Portfolio") or "").strip(), _dec(r.get("Cost (INR crore)")),
+        )
+        for _, r in holdings
+    ]  # fmt: skip
+    # A Holdings row that resembles the issuer leaves its existing holding for a person to check.
+    label_tokens = _tokens(issuer_label)
+    possible = [h.issuer for h in rows if _contains(_tokens(h.issuer), label_tokens[:2])]
+    if possible:
+        confirmed = False
+        values.pop("issuer_existing_shares", None)
+        sources["issuer_existing_shares"] = f"possible issuer holding: {', '.join(possible)}"
 
     # A matching row whose cost is blank or not a number makes the total unknown, never zero.
-    ind = [
-        (n, _dec(r.get("Cost (INR crore)")))
-        for n, r in holdings
-        if str(r.get("Industry") or "").strip() == bank_industry
-    ]
-    industry = None
-    if ind and all(c is not None for _, c in ind):
-        industry = sum((c for _, c in ind if c is not None), Decimal(0))
+    ind = [(n, _dec(r.get("Cost (INR crore)"))) for n, r in holdings
+           if str(r.get("Industry") or "").strip() == bank_industry]  # fmt: skip
+    if all(c is not None for _, c in ind):
+        values["industry_exposure_existing"] = sum((c for _, c in ind if c is not None), Decimal(0))
         sources["industry_exposure_existing"] = (
             f"CME summary, Holdings rows {ind[0][0]}-{ind[-1][0]} (industry {bank_industry})"
+            if ind else f"CME summary, Holdings (no {bank_industry} holding)"
         )
 
-    label_tokens = _tokens(issuer_label)
-    held: list[tuple[int, Decimal | None]] = []
-    possible: list[str] = []
-    for n, r in holdings:
-        toks = _tokens(r.get("Issuer") or "")
-        if label_tokens and toks == label_tokens:
-            held.append((n, _dec(r.get("Cost (INR crore)"))))
-        elif _contains(toks, label_tokens[:2]):
-            possible.append(str(r.get("Issuer")).strip())
-    # The existing holding is known only when the Limits sheet has a utilisation figure for this
-    # issuer: no Holdings row plus a Limits row showing zero confirms "no holding". A Holdings
-    # row that merely resembles the issuer leaves it unconfirmed for a person to look at.
-    confirmed = (
-        issuer_row is not None
-        and util.get("issuer_utilised") is not None
-        and all(c is not None for _, c in held)
-        and not possible
-    )
-    existing = sum((c for _, c in held if c is not None), Decimal(0)) if confirmed else None
-    if possible:
-        sources["issuer_existing_holding"] = f"possible issuer holding: {', '.join(possible)}"
-    elif confirmed:
-        sources["issuer_existing_holding"] = (
-            f"CME summary, Holdings rows {held[0][0]}-{held[-1][0]}"
-            if held
-            else f"CME summary, Holdings (no row for {issuer_label}) and Limits row {issuer_row}"
+    for key, portfolio in (("mainboard_ipo_exposure", "Mainboard IPO"), ("sme_ipo_exposure", "SME IPO")):
+        listed = [h.cost for h in rows if h.portfolio == portfolio]
+        if key in values and all(c is not None for c in listed):
+            total = sum((c for c in listed if c is not None), Decimal(0))
+            if total != values[key]:
+                warnings.append(
+                    f"{portfolio} holdings add up to {total} crore but the Exposure sheet states {values[key]}"
+                )
+    if (
+        "direct_cme_exposure" in values and "overall_cme_exposure" in values
+        and values["direct_cme_exposure"] > values["overall_cme_exposure"]
+    ):  # fmt: skip
+        warnings.append(
+            f"direct capital market exposure ({values['direct_cme_exposure']} crore) exceeds the "
+            f"overall exposure ({values['overall_cme_exposure']} crore): check the statement"
         )
 
     return CmeInputs(
-        as_on=as_on,
-        issuer_existing_holding=existing,
-        issuer_utilised=util.get("issuer_utilised"),
-        industry_exposure_existing=industry,
-        annual_ipo_utilised=util.get("annual_ipo_utilised"),
-        equity_cme_utilised=util.get("equity_cme_utilised"),
-        limits=limits,
-        confirmed={"issuer_existing_holding": confirmed},
-        sources=sources,
-    )
+        as_on=as_on, values=values, holdings=tuple(rows),
+        confirmed={"issuer_existing_shares": confirmed}, sources=sources,
+        warnings=tuple(warnings), net_worth_basis=basis,
+    )  # fmt: skip
 
 
 def cme_values(c: CmeInputs) -> dict[str, Decimal]:
-    """The values the metrics may use. Absent means unknown, never zero: an issuer holding that
-    the Limits sheet does not confirm is left out so the dependent metrics report it missing."""
-    out: dict[str, Decimal] = {}
-    for key in (
-        "industry_exposure_existing",
-        "annual_ipo_utilised",
-        "equity_cme_utilised",
-        "issuer_utilised",
-    ):
-        v = getattr(c, key)
-        if v is not None:
-            out[key] = v
-    if c.confirmed.get("issuer_existing_holding") and c.issuer_existing_holding is not None:
-        out["issuer_existing_holding"] = c.issuer_existing_holding
+    """The values the metrics may use. Absent means unknown, never zero: an issuer holding the
+    statement does not confirm is left out so the dependent metrics report it missing."""
+    out = {k: v for k, v in c.values.items() if k != "issuer_existing_shares"}
+    if c.confirmed.get("issuer_existing_shares") and "issuer_existing_shares" in c.values:
+        out["issuer_existing_shares"] = c.values["issuer_existing_shares"]
     return out

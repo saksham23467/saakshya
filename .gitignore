@@ -13,6 +13,7 @@ data/replay_private/
 # Organiser's case package (confidential internal data: policy extract, CME, expected outputs)
 usecase 2_IPO Working Note/
 data/cases/*/internal/
+data/cases/tonbo-bank/
 
 # Frontend
 frontend/node_modules/

@@ -5,13 +5,16 @@ Grammar (recursive descent; no eval, no ast):
     expr   := term (('+' | '-') term)*
     term   := unary (('*' | '/') unary)*
     unary  := '-' unary | atom
-    atom   := NUMBER | REF | 'avg' '(' expr ',' expr ')' | '(' expr ')'
+    atom   := NUMBER | REF | FN2 '(' expr ',' expr ')' | 'floor' '(' expr ')' | '(' expr ')'
+    FN2    := 'avg' | 'min'
     REF    := kind ':' id ['@' period]        kind in field, metric, cme, proposal, threshold
 
 A period is an explicit one (FY2026, Q1FY2027), `prev` (the next older period) or `latest_fy`.
 Anything else is a ValueError at parse time. Evaluation refuses (raises `Refusal`) instead of
 returning a number that would mislead: division by zero, a negative denominator, adding
-different units, mixing consolidated and standalone figures.
+different units, mixing consolidated and standalone figures. `floor` rounds down to a whole
+number (allotments are made in whole lots); `min` is the lower of two amounts ("whichever is
+less" in a clause).
 """
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import ROUND_FLOOR, Decimal, InvalidOperation, localcontext
 from typing import Literal
 
 from saakshya.domain import Unit
@@ -35,7 +38,7 @@ _TOKEN_RE = re.compile(
       (?P<num>\d+(?:\.\d+)?)
     | (?P<ref>(?P<kind>field|metric|cme|proposal):(?P<id>[A-Za-z_][A-Za-z0-9_.]*)(?:@(?P<per>[A-Za-z0-9_]+))?)
     | (?P<tref>threshold:(?P<tid>[A-Za-z0-9_./]*[A-Za-z0-9_])(?:@(?P<tper>[A-Za-z0-9_]+))?)
-    | (?P<avg>avg(?=\s*\())
+    | (?P<fn>(?:avg|min|floor)(?=\s*\())
     | (?P<op>[-+*/(),])
     )""",
     re.VERBOSE,
@@ -89,7 +92,18 @@ class Avg:
     b: Node
 
 
-Node = Num | RefNode | Neg | Bin | Avg
+@dataclass(frozen=True)
+class Min:
+    a: Node
+    b: Node
+
+
+@dataclass(frozen=True)
+class Floor:
+    a: Node
+
+
+Node = Num | RefNode | Neg | Bin | Avg | Min | Floor
 
 
 @dataclass(frozen=True)
@@ -135,8 +149,8 @@ def _tokens(expr: str) -> list[tuple[str, object]]:
             out.append(("ref", _make_ref(m.group("kind"), m.group("id"), m.group("per"))))
         elif m.group("tref") is not None:
             out.append(("ref", _make_ref("threshold", m.group("tid"), m.group("tper"))))
-        elif m.group("avg") is not None:
-            out.append(("avg", "avg"))
+        elif m.group("fn") is not None:
+            out.append(("fn", m.group("fn")))
         else:
             out.append(("op", m.group("op")))
     return out
@@ -202,14 +216,17 @@ class _Parser:
         if kind == "ref":
             self.i += 1
             return RefNode(val)  # type: ignore[arg-type]
-        if kind == "avg":
+        if kind == "fn":
             self.i += 1
             self._expect("(")
             a = self._expr()
+            if val == "floor":
+                self._expect(")")
+                return Floor(a)
             self._expect(",")
             b = self._expr()
             self._expect(")")
-            return Avg(a, b)
+            return Avg(a, b) if val == "avg" else Min(a, b)
         if self._take_op("(") is not None:
             node = self._expr()
             self._expect(")")
@@ -231,8 +248,10 @@ def refs(node: Node) -> list[Ref]:
         return refs(node.operand)
     if isinstance(node, Bin):
         return refs(node.left) + refs(node.right)
-    if isinstance(node, Avg):
+    if isinstance(node, Avg | Min):
         return refs(node.a) + refs(node.b)
+    if isinstance(node, Floor):
+        return refs(node.a)
     return []
 
 
@@ -290,6 +309,15 @@ def _eval(node: Node, resolve: Callable[[Ref], Operand]) -> _V:
         if a.unit is not None and b.unit is not None and a.unit != b.unit:
             raise Refusal("UNIT_MISMATCH", f"cannot average {a.unit.value} and {b.unit.value}")
         return _V((a.value + b.value) / 2, a.unit or b.unit, basis, unknown)
+    if isinstance(node, Min):
+        a, b = _eval(node.a, resolve), _eval(node.b, resolve)
+        basis, unknown = _merge_basis(a, b)
+        if a.unit is not None and b.unit is not None and a.unit != b.unit:
+            raise Refusal("UNIT_MISMATCH", f"cannot compare {a.unit.value} and {b.unit.value}")
+        return _V(min(a.value, b.value), a.unit or b.unit, basis, unknown)
+    if isinstance(node, Floor):
+        v = _eval(node.a, resolve)
+        return _V(v.value.to_integral_value(rounding=ROUND_FLOOR), v.unit, v.basis, v.unknown)
     return _combine(node.op, _eval(node.left, resolve), _eval(node.right, resolve))
 
 
@@ -327,10 +355,14 @@ def _render(node: Node, name: Callable[[Ref], str], sp: str, avg_fn: str) -> tup
     if isinstance(node, Neg):
         text, p = _render(node.operand, name, sp, avg_fn)
         return ("-" + (f"({text})" if p < 9 else text)), 3
-    if isinstance(node, Avg):
+    if isinstance(node, Avg | Min):
         a, _ = _render(node.a, name, sp, avg_fn)
         b, _ = _render(node.b, name, sp, avg_fn)
-        return f"{avg_fn}({a},{sp}{b})", 9
+        fn = avg_fn if isinstance(node, Avg) else ("min" if avg_fn == "avg" else "MIN")
+        return f"{fn}({a},{sp}{b})", 9
+    if isinstance(node, Floor):
+        a, _ = _render(node.a, name, sp, avg_fn)
+        return (f"floor({a})" if avg_fn == "avg" else f"ROUNDDOWN({a},0)"), 9
     lt, lp = _render(node.left, name, sp, avg_fn)
     rt, rp = _render(node.right, name, sp, avg_fn)
     p = _PREC[node.op]
@@ -347,5 +379,6 @@ def to_text(node: Node, name: Callable[[Ref], str]) -> str:
 
 
 def to_excel(node: Node, cell_of: Callable[[Ref], str]) -> str:
-    """An Excel formula string starting with '='; avg(a, b) becomes AVERAGE(a,b)."""
+    """An Excel formula string starting with '='; avg(a, b) becomes AVERAGE(a,b), min(a, b)
+    MIN(a,b) and floor(a) ROUNDDOWN(a,0)."""
     return "=" + _render(node, cell_of, "", "AVERAGE")[0]

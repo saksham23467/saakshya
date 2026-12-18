@@ -1,26 +1,32 @@
-# Bank Investment Policy (fictional), Equity & IPO chapter, transcribed once.
+# Bank Investment Policy, Equity IPO/FPO/OFS/QIB chapter, transcribed once.
+# The rules and thresholds follow the redacted extract supplied by the use-case owner (its
+# section and page are in `policy_ref`); the policy text quoted here is the prototype's
+# fictional twin, so no real bank's wording or figures are published.
 # clause_text is quoted verbatim from the policy markdown (markdown ** removed); loading fails
 # if it is not found there. source_path is relative to the CASE directory (data/cases/<slug>/);
-# source_text_path is relative to the REPO ROOT (the parent of config/), as the markdown is shared by all cases.
-# Inputs: bare ids are field-catalog ids; metric.<id> is computed in Phase 3; cme.<id> comes
-# from the CME workbook (Holdings / Limits sheets); proposal.bid_amount is the what-if amount
-# in INR crore. Amounts are decimal strings. Sign-off stays null until a person signs.
+# source_text_path is relative to the REPO ROOT (the parent of config/).
+# Inputs: bare ids are field-catalog ids; metric.<id> is computed (config/metrics.yaml);
+# cme.<id> comes from the capital market exposure workbook; proposal.<id> are the proposal's
+# assumptions (bid amount, expected QIB oversubscription, grey market premium).
+# `limit` names the metric holding the limit amount when the clause sets a percentage of the
+# Bank's net worth or capital; the measure is then compared with that amount.
+# `applies_to` restricts a rule to Mainboard or SME issues. Sign-off stays null until a person signs.
 policy_id: IP-EQ
-version: "3.2"
+version: "4.0"
 effective_date: 2026-04-01
 source_path: synthetic/investment_policy_scanned.pdf
 source_text_path: data/cases/_synthetic/investment_policy.md
-signed_off_by: silverbolt08
-signed_off_at: 2026-12-18
+signed_off_by: null
+signed_off_at: null
 
 rules:
   - id: IP/EQ/4.2.1
-    title: Credit rating
+    title: Issuer long-term rating
     kind: check
+    applies_to: [mainboard]
+    policy_ref: "Investment Policy 8.6 vi, Equity – IPO/FPO/OFS/QIB, Rating (p.40)"
     clause_text: >-
-      The issue or the issuer must carry a credit rating of BBB- or better, assigned by a
-      credit rating agency registered with the market regulator, with a Stable outlook. A
-      rating on watch, or with a Negative or Developing outlook, does not satisfy this clause.
+      The issuer's long-term rating should be minimum BBB- with a stable outlook.
     inputs: [rating.rating, rating.rating_outlook, rating.rating_agency]
     comparator: rating_at_least
     measure: rating.rating
@@ -31,19 +37,18 @@ rules:
       - "rating licence not cleared"
       - "rating rationale older than 12 months on the IC date"
     judgement_call: >-
-      Tonbo is a pure Offer for Sale and the Offer itself is unrated; only its bank facilities
-      are rated (BBB+/Stable by Crisil, RHP p.75). Whether a bank-facility rating counts as
-      "the issuer" carrying a rating, and whether the rating rationale may be used under its
-      licence, are for a person to decide. Policy 8.2 says an unrated issuer must not be
-      treated as having met this clause.
+      Tonbo's rating is on its bank facilities (Crisil BBB+/Stable, rationale of 14-Aug-2026);
+      the Offer itself is unrated. The Bank's own note uses the bank-facility rating as the
+      issuer's long-term rating.
 
   - id: IP/EQ/4.2.2
-    title: Size
+    title: Post-issue market capitalisation
     kind: check
+    applies_to: [mainboard]
+    policy_ref: "Investment Policy 8.6 vi, Post-issue market capitalisation (p.40)"
     clause_text: >-
-      The post-issue market capitalisation at the upper band must be at least ₹2,000 crore.
-      The calculation must use the upper band and the post-issue share count disclosed in the
-      offer documents, and the working must be shown in the note.
+      The post-issue market capitalisation must be a minimum of ₹2000 crore, calculated at the
+      upper band on the post-issue share count.
     inputs: [issue.price_band_upper, issue.post_issue_share_capital]
     comparator: ">="
     measure: metric.market_cap_at_upper
@@ -53,122 +58,282 @@ rules:
   - id: IP/EQ/4.2.3
     title: Profitability
     kind: check
+    applies_to: [mainboard]
+    policy_ref: "Investment Policy 8.6 vi, Other limits (p.40)"
     clause_text: >-
-      The issuer must have reported restated PAT greater than zero in each of the three
-      financial years immediately preceding the date of the offer. A year in which restated
-      PAT is exactly zero does not satisfy this clause.
+      The investee organisation must be profitable in each of the last 3 financial years,
+      excluding technology-led companies, which must have profitability of at least 2 years.
     inputs: [financial.pat]
     comparator: all_positive
+    years: 3
+    years_tech_led: 2
     measure: financial.pat
     unit: INR_crore
-    manual_review_when: ["fewer than three complete restated financial years available"]
+    manual_review_when: ["fewer complete restated financial years than the clause needs"]
     judgement_call: >-
-      Tonbo's three-month stub period to 30-Jun-2026 shows a loss while the three full
-      financial years are positive. Policy 3.6 says partial-period results must not
-      substitute for a complete financial year, so the stub should not decide this clause;
-      a person confirms that reading and whether the interim loss is to be flagged to the IC.
+      Whether the issuer is technology-led is the IC's classification (case setting
+      tech_led). The three-month stub period is outside the full-year test and is flagged
+      separately.
 
   - id: IP/EQ/4.2.4
     title: Free float
     kind: check
+    applies_to: [mainboard]
+    policy_ref: "Investment Policy 8.6 vi, Other limits (p.40)"
     clause_text: >-
-      The post-issue free float must be at least 10% of the post-issue paid-up equity capital.
-    inputs: [metric.free_float_pct]
+      The company should have at least 10% free float post IPO, excluding the promoters'
+      holding and lock-in shares.
+    inputs: [issue.total_issue_shares, issue.post_issue_share_capital]
     comparator: ">="
     measure: metric.free_float_pct
     threshold: "10"
     unit: percent
 
   - id: IP/EQ/4.2.5
-    title: Holding
+    title: Bank holding
     kind: check
+    applies_to: [mainboard]
+    policy_ref: "Investment Policy 8.6 vi, Other limits (p.40)"
     clause_text: >-
-      The Bank's holding after allotment, together with any existing holding of the Bank in
-      the same issuer, must be less than 1% of the post-issue paid-up capital of the issuer.
+      Post IPO, the holding of the Bank should be less than 1% in any company.
     inputs:
-      - cme.issuer_existing_holding
+      - cme.issuer_existing_shares
       - proposal.bid_amount
-      - issue.market_capitalisation_at_upper
+      - proposal.oversubscription
+      - issue.post_issue_share_capital
     comparator: "<"
     measure: metric.bank_holding_pct
     threshold: "1"
     unit: percent
     manual_review_when:
       - "existing holding of the Bank in this issuer not confirmed in the CME statement"
-      - "post-issue paid-up capital not available"
 
   - id: IP/EQ/4.3.1
-    title: Industry exposure
+    title: Industry or group concentration
     kind: check
+    applies_to: [mainboard]
+    policy_ref: "Investment Policy 8.6 vi, Other limits (p.40)"
     clause_text: >-
-      The Bank's industry or group allotment exposure, being the existing exposure to the
-      industry plus the proposed allotment, must not exceed ₹50 crore. The industry
-      classification is the one assigned to the issuer in the offer documents, mapped by the
-      Risk Management Department to the Bank's internal industry taxonomy.
-    inputs: [cme.industry_exposure_existing, proposal.bid_amount]
+      While making investment decisions in IPOs, the Bank will ensure that the concentration
+      to any industry or group should not be more than ₹50 crore in terms of allotment.
+    inputs: [cme.industry_exposure_existing, proposal.bid_amount, proposal.oversubscription]
     comparator: "<="
-    measure: metric.industry_exposure_after_bid
+    measure: metric.industry_exposure_after_allotment
     threshold: "50"
     unit: INR_crore
     manual_review_when:
       - "industry mapping to the Bank's taxonomy not confirmed"
-      - "group exposure mapping not confirmed by Risk Management"
     notes: >-
-      Policy 4.3: flag the proposal as close to the limit when the headroom after the
-      allotment is under 10% of the limit (Phase 3 implements this). Existing exposure is
-      the CME industry total; the CME workbook's Group column is the promoter group, not the
-      policy's industry or group exposure.
+      Measured on the expected allotment (application / expected QIB oversubscription),
+      as in the Bank's own working, not on the application amount.
+
+  - id: IP/EQ/4.5.1
+    title: Track record, legal cases, defaults, RBI defaulters' list, conflicts
+    kind: check
+    applies_to: [mainboard]
+    policy_ref: "Investment Policy 8.6 vi, Other conditions (p.40)"
+    clause_text: >-
+      The investee organisation must have a good track record of at least 5 years, must not
+      have any material legal case (economic offences or civil) against it, must not have
+      defaulted on its obligations during the last 5 years prior to listing, must not be on
+      the RBI defaulters' list, and must not have any conflict of interest with the Bank such
+      as being a major client, service provider or related party of such a client or provider.
+    inputs: [issuer.incorporation_date, risk.outstanding_litigation_count]
+    comparator: attested
+    unit: text
+    judgement_call: >-
+      These conditions rest on registers outside the offer documents (RBI's defaulters'
+      list, the Bank's client and vendor lists). They pass only on a named reviewer's
+      attestation recorded in the case settings; without one the rule is MANUAL_REVIEW.
 
   - id: IP/EQ/4.4.1
-    title: Single-issuer limit
+    title: Single IPO subscription limit
     kind: limit
+    applies_to: [mainboard]
+    policy_ref: "Investment Policy 8.6 vi, Internal limit (p.40)"
     clause_text: >-
-      The Bank's aggregate IPO investment in any single issuer must not exceed ₹25 crore.
-    inputs: [cme.issuer_utilised, proposal.bid_amount]
+      The maximum subscription for any single IPO/FPO/OFS/QIB is 10% of the Bank's net worth.
+    inputs: [cme.bank_net_worth, proposal.bid_amount]
     comparator: "<="
-    measure: metric.issuer_exposure_after_bid
-    threshold: "25"
+    measure: metric.application_amount
+    limit: metric.single_ipo_limit
+    threshold: "10"
+    threshold_unit: percent
     unit: INR_crore
 
   - id: IP/EQ/4.4.2
-    title: Annual limit
+    title: Aggregate IPO subscription limit (Mainboard)
     kind: limit
+    applies_to: [mainboard]
+    policy_ref: "Investment Policy 8.6 vi, Internal limit; delegated authority, Equity (Primary) (pp.40, 45)"
     clause_text: >-
-      The aggregate of all IPO investments made by the Bank in a financial year must not
-      exceed ₹300 crore. The limit is counted on the acquisition cost of shares allotted in the
-      financial year, and an investment is counted in the year of allotment.
-    inputs: [cme.annual_ipo_utilised, proposal.bid_amount]
+      The maximum subscription limit for Equity IPO/FPO/OFS/QIB investments at any point of
+      time is 15% of the Bank's net worth.
+    inputs: [cme.bank_net_worth, cme.mainboard_ipo_exposure, proposal.bid_amount]
     comparator: "<="
-    measure: metric.annual_ipo_after_bid
-    threshold: "300"
+    measure: metric.aggregate_ipo_after_bid
+    limit: metric.aggregate_ipo_limit
+    threshold: "15"
+    threshold_unit: percent
     unit: INR_crore
 
   - id: IP/EQ/4.4.3
-    title: Overall sub-limit
+    title: Direct capital market exposure (regulatory)
     kind: limit
+    applies_to: [mainboard, sme]
+    policy_ref: "Regulatory limit, direct investment in shares (as in the Bank's IC note)"
     clause_text: >-
-      IPO investments form part of the Bank's equity capital market exposure, and the overall
-      equity CME must not exceed ₹1,000 crore. This sub-limit is tested on the CME
-      as reported by the Risk Management Department, after adding the proposed investment.
-    inputs: [cme.equity_cme_utilised, proposal.bid_amount]
+      Direct investment in shares, convertible bonds and debentures, units of equity-oriented
+      mutual funds and all exposures to venture capital funds must not exceed 20% of the
+      Bank's paid-up capital and reserves.
+    inputs: [cme.capital_and_reserves, cme.direct_cme_exposure, proposal.bid_amount]
     comparator: "<="
-    measure: metric.equity_cme_after_bid
-    threshold: "1000"
+    measure: metric.direct_cme_after_bid
+    limit: metric.direct_cme_limit
+    threshold: "20"
+    threshold_unit: percent
     unit: INR_crore
+
+  - id: IP/EQ/4.4.4
+    title: Overall capital market exposure (regulatory)
+    kind: limit
+    applies_to: [mainboard, sme]
+    policy_ref: "Regulatory limit, capital market exposure in all forms (as in the Bank's IC note)"
+    clause_text: >-
+      The Bank's capital market exposure in all forms, both fund based and non-fund based,
+      must not exceed 40% of its paid-up capital and reserves.
+    inputs: [cme.capital_and_reserves, cme.overall_cme_exposure, proposal.bid_amount]
+    comparator: "<="
+    measure: metric.overall_cme_after_bid
+    limit: metric.overall_cme_limit
+    threshold: "40"
+    threshold_unit: percent
+    unit: INR_crore
+
+  - id: IP/EQ/4.4.5
+    title: Statutory shareholding limit (Banking Regulation Act s.19(2))
+    kind: limit
+    applies_to: [mainboard, sme]
+    policy_ref: "Investment Policy 8.6 vi, Regulatory limit (pp.38-39); s.19(2) BR Act"
+    clause_text: >-
+      The Bank's shareholding in any company must not exceed 30% of the paid-up share capital
+      of that company or 30% of the Bank's own paid-up share capital and reserves, whichever
+      is less.
+    inputs: [issue.post_issue_share_capital_value, cme.capital_and_reserves, proposal.bid_amount, proposal.oversubscription]
+    comparator: "<="
+    measure: metric.allotment_face_value
+    limit: metric.statutory_holding_limit
+    threshold: "30"
+    threshold_unit: percent
+    unit: INR_crore
+    notes: Compared at face value, as the Act measures paid-up capital.
+
+  - id: IP/EQ/4.4.6
+    title: Single borrower exposure (regulatory)
+    kind: limit
+    applies_to: [mainboard, sme]
+    policy_ref: "Regulatory limit, single borrower (as in the Bank's IC note)"
+    clause_text: >-
+      The Bank's exposure to a single borrower must not exceed 10% of its capital funds.
+    inputs: [cme.capital_funds, proposal.bid_amount]
+    comparator: "<="
+    measure: metric.application_amount
+    limit: metric.single_borrower_limit
+    threshold: "10"
+    threshold_unit: percent
+    unit: INR_crore
+
+  - id: IP/EQ/4.4.7
+    title: Group borrower exposure (regulatory)
+    kind: limit
+    applies_to: [mainboard, sme]
+    policy_ref: "Regulatory limit, group borrower (as in the Bank's IC note)"
+    clause_text: >-
+      The Bank's exposure to a borrower group must not exceed 15% of its capital funds.
+    inputs: [cme.capital_funds, proposal.bid_amount]
+    comparator: "<="
+    measure: metric.application_amount
+    limit: metric.group_borrower_limit
+    threshold: "15"
+    threshold_unit: percent
+    unit: INR_crore
+
+  - id: IP/EQ/6.1.1
+    title: SME subscription limit
+    kind: limit
+    applies_to: [sme]
+    policy_ref: "Investment Policy 8.6 vii, Internal limit (p.42)"
+    clause_text: >-
+      The maximum subscription limit for Equity SME IPO/FPO/OFS/QIB investments at any point
+      of time is 1.5% of the Bank's net worth, and this is also the limit for any single SME
+      issue.
+    inputs: [cme.bank_net_worth, cme.sme_ipo_exposure, proposal.bid_amount]
+    comparator: "<="
+    measure: metric.sme_ipo_after_bid
+    limit: metric.sme_ipo_limit
+    threshold: "1.5"
+    threshold_unit: percent
+    unit: INR_crore
+
+  - id: IP/EQ/6.1.2
+    title: SME profitability
+    kind: check
+    applies_to: [sme]
+    policy_ref: "Investment Policy 8.6 vii, Other limits (p.42)"
+    clause_text: >-
+      The investee organisation must be profitable in each of the last 2 financial years.
+    inputs: [financial.pat]
+    comparator: all_positive
+    years: 2
+    measure: financial.pat
+    unit: INR_crore
+
+  - id: IP/EQ/6.1.3
+    title: SME free float
+    kind: check
+    applies_to: [sme]
+    policy_ref: "Investment Policy 8.6 vii, Other limits (p.42)"
+    clause_text: >-
+      The company should have at least 20% free float post IPO.
+    inputs: [issue.total_issue_shares, issue.post_issue_share_capital]
+    comparator: ">="
+    measure: metric.free_float_pct
+    threshold: "20"
+    unit: percent
+
+  - id: IP/EQ/6.1.4
+    title: SME holding
+    kind: check
+    applies_to: [sme]
+    policy_ref: "Investment Policy 8.6 vii, Other limits (p.42)"
+    clause_text: >-
+      Post IPO, the holding of the Bank should be less than 5% in any company.
+    inputs:
+      - cme.issuer_existing_shares
+      - proposal.bid_amount
+      - proposal.oversubscription
+      - issue.post_issue_share_capital
+    comparator: "<"
+    measure: metric.bank_holding_pct
+    threshold: "5"
+    unit: percent
+    manual_review_when:
+      - "existing holding of the Bank in this issuer not confirmed in the CME statement"
 
   - id: IP/EQ/5.1.1
     title: Stop-loss
     kind: check
     status: CONDITIONAL
+    applies_to: [mainboard, sme]
+    policy_ref: "Investment Policy, Stop Loss Limits, Equity-IPO Mainline / SME (p.46)"
     clause_text: >-
-      The stop-loss on each IPO Investment is set at 5% below the acquisition price. When the
-      market price closes at or below the stop-loss level, the Head of Treasury & Investments
-      must place the position before the IC within two working days, with a recommendation to
-      exit or to hold.
-    inputs: [metric.stop_loss_level]
+      The stop-loss for Equity IPO investments, Mainboard and SME, is 5% from the acquisition
+      price. Unrealised economic loss as well as realised loss is reckoned for the utilisation
+      of the stop-loss, and gains are not netted off.
+    inputs: [metric.stop_loss_per_share]
     comparator: monitor
-    measure: metric.stop_loss_level
+    measure: metric.stop_loss_per_share
     threshold: "5"
-    unit: percent
+    unit: INR_per_share
     conditional_when:
       - "applies after allotment: the stop-loss is set and monitored once shares are held, so it cannot pass or fail at the proposal stage"

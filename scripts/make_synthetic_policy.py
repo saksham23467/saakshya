@@ -22,7 +22,7 @@ NOISE_SIGMA = 6.0
 MAX_ROTATION_DEG = 0.8
 JPEG_QUALITY = 70
 PAPER_GREY = 238
-NO_BREAK_SECTIONS = {"7"}  # layout tuning: keeps the scan at about 13 pages
+NO_BREAK_SECTIONS = {"7"}  # layout tuning: short sections share a page
 FOOTER = "SYNTHETIC – FOR PROTOTYPE · Page {n} of {total}"
 
 CSS = """

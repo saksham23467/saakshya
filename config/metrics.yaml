@@ -83,6 +83,7 @@ metrics:
     periods: each
     stub: refuse
     notes: "Excludes payables, not extracted."
+  # --- issue size, valuation -------------------------------------------------------------
   - id: market_cap_at_upper
     label: "Market cap at upper band (computed)"
     formula: "field:issue.price_band_upper * field:issue.post_issue_share_capital / 10000000"
@@ -91,14 +92,93 @@ metrics:
     stub: allow
     cross_check: issue.market_capitalisation_at_upper
     notes: "Upper price times post-issue shares, in crore (1 crore = 10,000,000)."
+  - id: market_cap_at_lower
+    label: "Market cap at lower band"
+    formula: "field:issue.price_band_lower * field:issue.post_issue_share_capital / 10000000"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  - id: issue_size_gross_at_upper
+    label: "Offer size at upper band, before employee discount"
+    formula: "field:issue.total_issue_shares * field:issue.price_band_upper / 10000000"
+    unit: INR_crore
+    periods: none
+    stub: allow
+    cross_check: issue.total_issue_size_at_upper
+    notes: "Shares offered times the upper band. Exchanges and portals usually quote the size net of the employee discount (issue_size_at_upper), so this figure differs from them by that discount."
+  - id: employee_discount_value
+    label: "Employee discount on the reserved portion"
+    formula: "field:issue.employee_reservation * field:issue.employee_discount / 10000000"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  - id: issue_size_at_upper
+    label: "Offer size at upper band, net of employee discount"
+    formula: "metric:issue_size_gross_at_upper - metric:employee_discount_value"
+    unit: INR_crore
+    periods: none
+    stub: allow
+    cross_check: issue.total_issue_size_at_upper
+    notes: "The figure the Bank's IC note and the public portals quote (the employee portion is sold at the upper band less the discount)."
+  - id: issue_size_at_lower
+    label: "Offer size at lower band"
+    formula: "field:issue.total_issue_shares * field:issue.price_band_lower / 10000000"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  - id: employee_portion_value
+    label: "Employee reservation at the discounted price"
+    formula: "field:issue.employee_reservation * (field:issue.price_band_upper - field:issue.employee_discount) / 10000000"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  - id: qib_portion_at_upper
+    label: "QIB portion (incl. anchor) at upper band"
+    formula: "(metric:issue_size_at_upper - metric:employee_portion_value) * field:issue.qib_reservation_pct / 100"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  - id: full_book_shares
+    label: "Full book: largest QIB bid (shares, whole lots)"
+    formula: "floor((field:issue.total_issue_shares - field:issue.employee_reservation - field:anchor.anchor_portion_shares) / field:issue.bid_lot) * field:issue.bid_lot"
+    unit: shares
+    periods: none
+    stub: allow
+    cross_check: issue.max_bid_qty_qib
+    notes: "The offer less the employee and anchor portions, rounded down to whole lots: the exchange's post-anchor maximum QIB bid quantity."
+  - id: full_book_at_upper
+    label: "Full book at upper band"
+    formula: "metric:full_book_shares * field:issue.price_band_upper / 10000000"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  - id: eps_annualised
+    label: "EPS on post-issue shares (latest full year)"
+    formula: "field:financial.pat@latest_fy * 10000000 / field:issue.post_issue_share_capital"
+    unit: INR_per_share
+    periods: none
+    stub: allow
+    notes: "Latest full-year PAT over the post-issue share count, as in the Bank's working; the prospectus's own diluted EPS is pe_at_upper's basis."
   - id: pe_at_upper
-    label: "P/E at upper band"
+    label: "P/E at upper band (diluted EPS)"
     formula: "field:issue.price_band_upper / field:financial.eps_diluted@latest_fy"
     unit: ratio
     periods: none
     stub: allow
     cross_check: valuation.issuer_pe_diluted_at_upper_band
     notes: "On the latest full fiscal year's diluted EPS. A loss-making issuer gives N/M."
+  - id: pe_post_issue_at_upper
+    label: "P/E at upper band (post-issue EPS)"
+    formula: "field:issue.price_band_upper / metric:eps_annualised"
+    unit: ratio
+    periods: none
+    stub: allow
+  - id: pe_post_issue_at_lower
+    label: "P/E at lower band (post-issue EPS)"
+    formula: "field:issue.price_band_lower / metric:eps_annualised"
+    unit: ratio
+    periods: none
+    stub: allow
   - id: pb_at_upper
     label: "P/B at upper band"
     formula: "field:issue.price_band_upper / field:financial.nav_per_share@latest_fy"
@@ -125,6 +205,14 @@ metrics:
     unit: ratio
     periods: none
     stub: allow
+  - id: pe_premium_to_industry
+    label: "P/E premium to industry average"
+    formula: "(metric:pe_at_upper / field:valuation.industry_pe_average - 1) * 100"
+    unit: percent
+    periods: none
+    stub: allow
+    notes: "IPO multiple / peer average - 1, on the peer average printed in Basis for Offer Price."
+  # --- anchor book -------------------------------------------------------------------------
   - id: anchor_pct_of_issue
     label: "Anchor portion as % of issue"
     formula: "field:anchor.anchor_portion_shares / field:issue.total_issue_shares * 100"
@@ -137,6 +225,13 @@ metrics:
     unit: percent
     periods: none
     stub: allow
+  - id: anchor_value
+    label: "Anchor book value (shares x price)"
+    formula: "field:anchor.anchor_portion_shares * field:anchor.anchor_price / 10000000"
+    unit: INR_crore
+    periods: none
+    stub: allow
+    cross_check: anchor.anchor_amount
   - id: anchor_top5_share
     label: "Top-5 anchor investors' share"
     formula: "field:anchor.anchor_top5_amount / field:anchor.anchor_amount * 100"
@@ -145,20 +240,55 @@ metrics:
     stub: allow
   - id: free_float_pct
     label: "Free float after issue (%)"
-    formula: "100 - field:issuer.promoter_group_holding_post_issue"
+    formula: "field:issue.total_issue_shares / field:issue.post_issue_share_capital * 100"
     unit: percent
     periods: none
     stub: allow
-    notes: "Everything outside the promoter group."
-  - id: stop_loss_level
-    label: "Stop-loss level"
-    formula: "field:issue.price_band_upper * (1 - threshold:IP/EQ/5.1.1 / 100)"
-    unit: INR_per_share
+    notes: "Shares offered to the public over post-issue shares, the Bank's own measure (its working's free-float cell). Pre-issue holders other than the selling shareholders stay locked in, so they are outside the float."
+  # --- the proposal: application, allotment, holding ----------------------------------------
+  - id: application_shares
+    label: "Shares applied for (whole lots)"
+    formula: "floor(proposal:bid_amount * 10000000 / field:issue.price_band_upper / field:issue.bid_lot) * field:issue.bid_lot"
+    unit: shares
+    periods: none
+    stub: allow
+    notes: "The bid amount at the upper band, rounded down to whole lots: the share count written in the recommendation."
+  - id: application_amount
+    label: "Application amount (whole lots, upper band)"
+    formula: "metric:application_shares * field:issue.price_band_upper / 10000000"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  - id: expected_allotment_shares
+    label: "Expected allotment (shares, whole lots)"
+    formula: "floor(metric:application_shares / proposal:oversubscription / field:issue.bid_lot) * field:issue.bid_lot"
+    unit: shares
+    periods: none
+    stub: allow
+    notes: "Proportionate allotment in the QIB category: the application over the expected times subscribed, rounded down to whole lots."
+  - id: expected_allotment_amount
+    label: "Expected allotment (amount)"
+    formula: "proposal:bid_amount / proposal:oversubscription"
+    unit: INR_crore
+    periods: none
+    stub: allow
+    notes: "Application / expected QIB oversubscription, as in the Bank's working (Rs 595 Cr / 25 = Rs 23.80 Cr)."
+  - id: expected_allotment_amount_low
+    label: "Expected allotment at twice the assumed oversubscription"
+    formula: "proposal:bid_amount / (proposal:oversubscription * 2)"
+    unit: INR_crore
+    periods: none
+    stub: allow
+    notes: "The low end of the allotment range the Bank's note quotes (25x to 50x)."
+  - id: allotment_face_value
+    label: "Expected allotment at face value"
+    formula: "metric:expected_allotment_shares * field:issue.face_value / 10000000"
+    unit: INR_crore
     periods: none
     stub: allow
   - id: bank_holding_pct
-    label: "Bank holding after allotment (% of post-issue capital)"
-    formula: "(cme:issuer_existing_holding + proposal:bid_amount) / metric:market_cap_at_upper * 100"
+    label: "Bank holding after allotment (% of post-issue shares)"
+    formula: "(cme:issuer_existing_shares + metric:expected_allotment_shares) / field:issue.post_issue_share_capital * 100"
     unit: percent
     periods: none
     stub: allow
@@ -168,51 +298,146 @@ metrics:
     unit: percent
     periods: none
     stub: allow
-  - id: industry_exposure_after_bid
-    label: "Industry exposure after bid"
-    formula: "cme:industry_exposure_existing + proposal:bid_amount"
+  - id: industry_exposure_after_allotment
+    label: "Industry or group exposure after allotment"
+    formula: "cme:industry_exposure_existing + metric:expected_allotment_amount"
     unit: INR_crore
     periods: none
     stub: allow
   - id: industry_headroom
     label: "Industry headroom"
-    formula: "threshold:IP/EQ/4.3.1 - metric:industry_exposure_after_bid"
+    formula: "threshold:IP/EQ/4.3.1 - metric:industry_exposure_after_allotment"
     unit: INR_crore
     periods: none
     stub: allow
-  - id: issuer_exposure_after_bid
-    label: "Issuer exposure after bid"
-    formula: "cme:issuer_utilised + proposal:bid_amount"
+  # --- internal and regulatory limits ------------------------------------------------------
+  - id: single_ipo_limit
+    label: "Single IPO limit"
+    formula: "cme:bank_net_worth * threshold:IP/EQ/4.4.1 / 100"
     unit: INR_crore
     periods: none
     stub: allow
-  - id: issuer_headroom
-    label: "Issuer headroom"
-    formula: "threshold:IP/EQ/4.4.1 - metric:issuer_exposure_after_bid"
+  - id: aggregate_ipo_limit
+    label: "Aggregate Mainboard IPO limit"
+    formula: "cme:bank_net_worth * threshold:IP/EQ/4.4.2 / 100"
     unit: INR_crore
     periods: none
     stub: allow
-  - id: annual_ipo_after_bid
-    label: "Annual IPO utilisation after bid"
-    formula: "cme:annual_ipo_utilised + proposal:bid_amount"
+  - id: aggregate_ipo_after_bid
+    label: "Mainboard IPO exposure after the application"
+    formula: "cme:mainboard_ipo_exposure + metric:application_amount"
     unit: INR_crore
     periods: none
     stub: allow
-  - id: annual_ipo_headroom
-    label: "Annual IPO headroom"
-    formula: "threshold:IP/EQ/4.4.2 - metric:annual_ipo_after_bid"
+  - id: aggregate_ipo_headroom
+    label: "Mainboard IPO headroom after the application"
+    formula: "metric:aggregate_ipo_limit - metric:aggregate_ipo_after_bid"
     unit: INR_crore
     periods: none
     stub: allow
-  - id: equity_cme_after_bid
-    label: "Equity CME utilisation after bid"
-    formula: "cme:equity_cme_utilised + proposal:bid_amount"
+  - id: direct_cme_limit
+    label: "Direct capital market exposure limit"
+    formula: "cme:capital_and_reserves * threshold:IP/EQ/4.4.3 / 100"
     unit: INR_crore
     periods: none
     stub: allow
-  - id: equity_cme_headroom
-    label: "Equity CME headroom"
-    formula: "threshold:IP/EQ/4.4.3 - metric:equity_cme_after_bid"
+  - id: direct_cme_after_bid
+    label: "Direct capital market exposure after the application"
+    formula: "cme:direct_cme_exposure + metric:application_amount"
     unit: INR_crore
+    periods: none
+    stub: allow
+  - id: overall_cme_limit
+    label: "Overall capital market exposure limit"
+    formula: "cme:capital_and_reserves * threshold:IP/EQ/4.4.4 / 100"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  - id: overall_cme_after_bid
+    label: "Overall capital market exposure after the application"
+    formula: "cme:overall_cme_exposure + metric:application_amount"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  - id: statutory_holding_limit
+    label: "Statutory shareholding limit (face value)"
+    formula: "min(field:issue.post_issue_share_capital_value * threshold:IP/EQ/4.4.5 / 100, cme:capital_and_reserves * threshold:IP/EQ/4.4.5 / 100)"
+    unit: INR_crore
+    periods: none
+    stub: allow
+    notes: "30% of the issuer's paid-up capital or 30% of the Bank's paid-up capital and reserves, whichever is less."
+  - id: single_borrower_limit
+    label: "Single borrower limit"
+    formula: "cme:capital_funds * threshold:IP/EQ/4.4.6 / 100"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  - id: group_borrower_limit
+    label: "Group borrower limit"
+    formula: "cme:capital_funds * threshold:IP/EQ/4.4.7 / 100"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  - id: sme_ipo_limit
+    label: "SME IPO limit"
+    formula: "cme:bank_net_worth * threshold:IP/EQ/6.1.1 / 100"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  - id: sme_ipo_after_bid
+    label: "SME IPO exposure after the application"
+    formula: "cme:sme_ipo_exposure + metric:application_amount"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  # --- sizing: the largest bid every Mainboard limit allows --------------------------------
+  - id: max_bid_industry_cap
+    label: "Largest bid within the industry cap"
+    formula: "(threshold:IP/EQ/4.3.1 - cme:industry_exposure_existing) * proposal:oversubscription"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  - id: max_bid_holding_cap
+    label: "Largest bid within the 1% holding cap"
+    formula: "(field:issue.post_issue_share_capital * threshold:IP/EQ/4.2.5 / 100 - cme:issuer_existing_shares) * proposal:oversubscription * field:issue.price_band_upper / 10000000"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  - id: max_permissible_bid
+    label: "Largest permissible bid (Mainboard)"
+    formula: "min(min(metric:full_book_at_upper, metric:single_ipo_limit), min(metric:aggregate_ipo_limit - cme:mainboard_ipo_exposure, min(metric:max_bid_industry_cap, metric:max_bid_holding_cap)))"
+    unit: INR_crore
+    periods: none
+    stub: allow
+    notes: "The lowest of the full book, the single-IPO limit, the aggregate-limit headroom, and the bids at which the allotment would reach the industry cap or the 1% holding cap at the assumed oversubscription."
+  # --- listing and stop-loss ---------------------------------------------------------------
+  - id: listing_premium_pct
+    label: "Indicated listing premium (grey market, unofficial)"
+    formula: "proposal:gmp / field:issue.price_band_upper * 100"
+    unit: percent
+    periods: none
+    stub: allow
+  - id: expected_listing_price
+    label: "Indicated listing price (grey market, unofficial)"
+    formula: "field:issue.price_band_upper + proposal:gmp"
+    unit: INR_per_share
+    periods: none
+    stub: allow
+  - id: expected_listing_gain
+    label: "Indicated gain on the expected allotment (unofficial)"
+    formula: "metric:expected_allotment_shares * proposal:gmp / 10000000"
+    unit: INR_crore
+    periods: none
+    stub: allow
+  - id: stop_loss_per_share
+    label: "Stop-loss per share"
+    formula: "field:issue.price_band_upper * threshold:IP/EQ/5.1.1 / 100"
+    unit: INR_per_share
+    periods: none
+    stub: allow
+  - id: stop_loss_level
+    label: "Stop-loss price"
+    formula: "field:issue.price_band_upper - metric:stop_loss_per_share"
+    unit: INR_per_share
     periods: none
     stub: allow

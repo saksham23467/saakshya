@@ -1,8 +1,8 @@
 slug: tonbo
 issuer_name: "Tonbo Imaging India Limited"
 issue_profile: mainboard
-lifecycle_stage: post_anchor
-as_of: 2026-10-14T18:00:00+05:30
+lifecycle_stage: bidding
+as_of: 2026-10-17T10:00:00+05:30
 documents:
   - path: public/rhp.pdf
     meta: {doc_type: rhp, source_owner: Tonbo Imaging India Limited, confidentiality: public}
@@ -18,7 +18,7 @@ documents:
     meta: {doc_type: price_band_ad, source_owner: Jansatta, confidentiality: public, doc_date: 2026-10-12, source_url: "https://nsearchives.nseindia.com/content/ipo/RATIOS_TONBO.zip"}
   - path: public/rating_rationale.pdf
     optional: true
-    meta: {doc_type: rating_rationale, source_owner: Rating agency, confidentiality: public}
+    meta: {doc_type: rating_rationale, source_owner: Crisil Ratings Limited, confidentiality: public, doc_date: 2026-08-14, source_url: "https://www.crisilratings.com/mnt/winshare/Ratings/RatingList/RatingDocs/TonboImagingIndiaLimited_August 14_ 2026_RR_401471.html"}
   - path: "public/snapshots/*.pdf"
     meta: {doc_type: market_snapshot, source_owner: Public web, confidentiality: public}
   - path: synthetic/investment_policy_scanned.pdf

@@ -278,6 +278,9 @@ fields:
 
 - id: issue.bid_lot
   label: Bid lot (minimum shares per bid)
+  row_labels:
+  - "Lot size"
+  - "Bid Lot"
   category: issue
   unit: shares
   periods: point_in_time
@@ -434,6 +437,8 @@ fields:
 
 - id: issue.employee_discount
   label: Employee discount per share
+  row_labels:
+  - "Discount"
   category: issue
   unit: INR_per_share
   periods: point_in_time
@@ -1690,6 +1695,9 @@ fields:
 
 - id: anchor.anchor_portion_shares
   label: Anchor portion (shares)
+  row_labels:
+  - "Anchor reservation portion"
+  - "Anchor Investors"
   category: anchor
   unit: shares
   periods: point_in_time
@@ -1706,6 +1714,8 @@ fields:
 
 - id: anchor.anchor_price
   label: Anchor allocation price
+  row_labels:
+  - "Anchor Investor Allocation Price"
   category: anchor
   unit: INR_per_share
   periods: point_in_time
@@ -1747,6 +1757,8 @@ fields:
 
 - id: anchor.anchor_investor_count
   label: Number of anchor investors
+  row_labels:
+  - Name of the Anchor Investor
   category: anchor
   unit: count
   periods: point_in_time
@@ -1761,6 +1773,8 @@ fields:
 
 - id: anchor.anchor_mf_share
   label: Mutual fund share of anchor
+  row_labels:
+  - "domestic Mutual Funds"
   category: anchor
   unit: percent
   periods: point_in_time
@@ -1858,3 +1872,69 @@ fields:
   - rhp
   - rating_rationale
   notes: Whether the agency expects the rating to rise, stay or fall.
+
+# --- Rule-only fields: read by deterministic extractors from exchange sheets, the anchor
+# letter and the rating rationale. Never sent to a model (rule_only), so recorded prompts
+# are unchanged by them.
+- id: rating.rating_date
+  label: Rating rationale date
+  row_labels:
+  - "Rating Rationale"
+  category: rating
+  unit: date
+  periods: point_in_time
+  mandatory: non_critical
+  applies_to:
+  - mainboard
+  - sme
+  target_sections: []
+  doc_types:
+  - rating_rationale
+  rule_only: true
+  notes: Date printed at the head of the rating rationale; the policy needs it under twelve months old.
+
+- id: issue.max_bid_qty_qib
+  label: Maximum QIB bid quantity (post-anchor)
+  row_labels:
+  - "Max Bid quantity"
+  category: issue
+  unit: shares
+  periods: point_in_time
+  mandatory: non_critical
+  applies_to:
+  - mainboard
+  target_sections: []
+  doc_types:
+  - exchange_filing
+  rule_only: true
+  notes: The exchange's post-anchor security parameters state the largest QIB bid in shares ("full book"); cross-checks the computed full book.
+
+- id: anchor.anchor_mf_count
+  label: Domestic mutual funds in the anchor book
+  row_labels:
+  - "domestic Mutual Funds"
+  category: anchor
+  unit: count
+  periods: point_in_time
+  mandatory: non_critical
+  applies_to:
+  - mainboard
+  target_sections: []
+  doc_types:
+  - anchor_filing
+  rule_only: true
+
+- id: anchor.anchor_mf_scheme_count
+  label: Mutual fund schemes in the anchor book
+  row_labels:
+  - "schemes"
+  category: anchor
+  unit: count
+  periods: point_in_time
+  mandatory: non_critical
+  applies_to:
+  - mainboard
+  target_sections: []
+  doc_types:
+  - anchor_filing
+  rule_only: true

@@ -239,9 +239,19 @@ class AnalysisRun(Base):
     lifecycle_stage: Mapped[LifecycleStage] = mapped_column(_enum(LifecycleStage))
     as_of: Mapped[datetime] = mapped_column(DateTime)
     bid_amount: Mapped[str | None] = mapped_column(String(32))
+    # The proposal's assumptions the metrics used: expected QIB oversubscription (times) and the
+    # reviewer's grey market premium (INR per share, unofficial). Decimal strings or null.
+    oversubscription: Mapped[str | None] = mapped_column(String(32))
+    gmp: Mapped[str | None] = mapped_column(String(32))
     conclusion: Mapped[str | None] = mapped_column(String(64))
     provisional: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+    def assumptions(self) -> dict:
+        from decimal import Decimal
+
+        return {k: Decimal(v) for k, v in (("oversubscription", self.oversubscription),
+                                           ("gmp", self.gmp)) if v is not None}  # fmt: skip
 
 
 class FactRow(Base):

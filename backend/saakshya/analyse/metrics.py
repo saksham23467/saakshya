@@ -45,7 +45,18 @@ DOC_LABELS = {
 
 MetricStatus = Literal["OK", "REVIEW", "BLOCKED", "MISSING_INPUT", "REFUSED", "MASKED"]
 _THRESHOLD_RE = re.compile(r"^IP/EQ/\d+(\.\d+)*$")
-_PROPOSAL_IDS = {"bid_amount"}
+_PROPOSAL_IDS = {"bid_amount", "oversubscription", "gmp"}
+PROPOSAL_UNITS = {"bid_amount": Unit.INR_crore, "oversubscription": Unit.ratio, "gmp": Unit.INR_per_share}
+PROPOSAL_LABELS = {
+    "bid_amount": "Proposal",
+    "oversubscription": "Proposal assumption (expected QIB oversubscription)",
+    "gmp": "Reviewer input (grey market premium, unofficial)",
+}
+
+
+def cme_unit(key: str) -> Unit:
+    """CME figures are INR crore, except share counts (keys ending in _shares)."""
+    return Unit.shares if key.endswith("_shares") else Unit.INR_crore
 _USABLE = ("OK", "REVIEW")
 _ZERO_DP = (Unit.count, Unit.shares)
 
@@ -265,6 +276,7 @@ def compute_metrics(
     thresholds: dict[str, Decimal],
     doc_labels: dict[int, str] | None = None,
     threshold_units: dict[str, Unit] | None = None,
+    assumptions: dict[str, Decimal] | None = None,
 ) -> list[MetricResult]:
     """Evaluate every metric for every applicable period, in dependency order.
 
@@ -276,6 +288,9 @@ def compute_metrics(
     if no_unit:
         raise ValueError(f"thresholds given without units: {', '.join(no_unit)}")
     by_id = {s.id: s for s in specs}
+    proposal = {k: v for k, v in (assumptions or {}).items() if v is not None}
+    if bid is not None:
+        proposal["bid_amount"] = bid
     fact_map = {(f.field_id, f.period): f for f in facts}
     labels = doc_labels or {}
     memo: dict[tuple[str, str | None], MetricResult] = {}
@@ -367,18 +382,20 @@ def compute_metrics(
                     if m.status == "REVIEW":
                         review.append(f"{name} needs review")
             elif r.kind == "proposal":
-                if bid is None:
-                    missing.append("no proposed bid")
+                if r.id not in proposal:
+                    missing.append("no proposed bid" if r.id == "bid_amount" else f"no {r.id} assumption")
                     lineage[name] = InputLineage(name, None, "MISSING", None)
                 else:
-                    operands[r] = Operand(bid, Unit.INR_crore)
-                    lineage[name] = InputLineage(name, _canon(bid), "OK", "Proposal")
+                    operands[r] = Operand(proposal[r.id], PROPOSAL_UNITS[r.id])
+                    lineage[name] = InputLineage(
+                        name, _canon(proposal[r.id]), "OK", PROPOSAL_LABELS[r.id]
+                    )
             elif r.kind == "cme":
                 if cme is None or r.id not in cme:
                     missing.append(f"{name} not provided")
                     lineage[name] = InputLineage(name, None, "MISSING", None)
                 else:
-                    operands[r] = Operand(cme[r.id], Unit.INR_crore)
+                    operands[r] = Operand(cme[r.id], cme_unit(r.id))
                     lineage[name] = InputLineage(name, _canon(cme[r.id]), "OK", "CME summary")
             else:  # threshold
                 if r.id not in thresholds:
