@@ -42,13 +42,13 @@ flowchart TD
         ADM --> FACTS["analyse/facts.py: source hierarchy, materiality, CONFLICT"]
         FACTS --> OVR["analyse/overrides.py: latest reviewer overrides, pure"]
         OVR --> MET["analyse/metrics.py + dsl.py: Decimal metrics, refusals, lineage"]
-        CME["analyse/cme.py: synthetic CME xlsx + proposed bid"] --> MET
+        CME["analyse/cme.py: CME xlsx + bid, oversubscription, GMP"] --> MET
         MET --> POL["analyse/policy.py: rules from config/policy_rules.yaml"]
         POL --> EXC["analyse/exceptions.py: six categories, hard blocks"]
         EXC --> RUN["AnalysisRun + rows, one transaction"]
     end
     subgraph Render["Render (saakshya render / regenerate)"]
-        RUN --> WORK["render/working.py: 7-tab xlsx with live formulas"]
+        RUN --> WORK["render/working.py: 8-tab xlsx with live formulas"]
         WORK --> RECALC["render/recalc.py: pycel recompute, refuse on mismatch"]
         RUN --> NAR["render/narrative.py: placeholders, critic, fallback"]
         NAR --> NOTE["render/note.py: IC Note docx, pdf, json"]

@@ -65,11 +65,11 @@ Version numbers: a fresh Docker stack starts each case at **v1**, so the regener
 ## 4. Conflict, then a correction (0:50)
 
 - **Do:** tab **Conflicts**.
-- **See:** an empty list. **Neither case has a real cross-document conflict.** Tonbo's pack now
-  holds the anchor allocation letter, both NSE security-parameter sheets and the two price-band
-  ads, and none of what was read from them disagrees with the RHP (the NSE sheets give the same
-  ₹665–700 band). We do not fabricate one. The resolver (side-by-side candidates, a required
-  rationale, audited) is covered by tests only.
+- **See:** the Conflicts tab. There is still **no fabricated cross-document field conflict**.
+  The source conflict to show is the synthetic CME statement: its direct capital-market
+  exposure (₹1,246.75 crore) is above its overall exposure (₹960 crore). That mirrors a real
+  inconsistency in the bank's data. The field-level resolver (side-by-side candidates, a
+  required rationale, audited) stays covered by tests.
 - **Do instead, the correction flow:** **Fields** → filter `top_customer` → row **FY2026**.
   It shows **98.17** in **Review**.
 - **Say:** "The extractor took 98.17 from the June 2026 quarter column. The FY2026 figure on the same row
@@ -89,39 +89,36 @@ Version numbers: a fresh Docker stack starts each case at **v1**, so the regener
 ## 5. Policy (1:00)
 
 - **Do:** tab **Policy**.
-- **See:** the banner **BLOCKED**. The rules are signed off, so the conclusion is no longer
-  marked provisional.
-  - IP/EQ/4.2.1 rating: **Manual review**. The RHP says Tonbo's bank facilities are rated by
-    Crisil, but the Offer itself is unrated and no rating rationale is in the pack; whether that
-    satisfies the rule is a person's call.
-  - IP/EQ/4.2.2 size: **Pass**. Market capitalisation at the ₹700 cap is ₹4,009.75 crore
-    against the ₹2,000 crore floor. The price band comes from NSE's security-parameters sheet
-    (page 1, "Price Range Rs. 665 to Rs. 700 per Equity Share").
-  - IP/EQ/4.2.5 holding: **Pass** (0.25% of post-issue equity at a ₹10 crore bid, under 1%).
-  - IP/EQ/4.2.4 free float: **Manual review**, because the promoters' post-issue holding is
-    not read yet.
-  - IP/EQ/4.2.3 profitability: **Pass**, with the Q1FY2027 interim loss of −17.74 crore flagged.
-  - IP/EQ/4.3.1 industry exposure: **Pass, near limit**: 38 existing + 10 proposed = 48 against
-    50; gauge at 96.00%, headroom 2. Limits 4.4.1–4.4.3 pass (40.00%, 74.00%, 75.20%).
-  - IP/EQ/5.1.1 stop-loss: **Conditional** (a monitoring obligation).
-- **Say:** "Any manual review blocks the conclusion. The engine never says invest or don't
-  invest; it reports compliance with the written policy."
-- **Do:** Proposed bid `15` → **Run what-if**.
-- **See:** a "What-if at ₹ 15 crore" column: 4.3.1 turns **Fail** at 53 (> 50). The saved
-  analysis is unchanged; only an audit event is written.
+- **See:** the saved analysis at the case default: **₹595 crore** application and **25x**
+  expected QIB oversubscription. The conclusion is marked **provisional** because the rewritten
+  rules are not signed off.
+  - Limits are percentages of net worth or capital, not the old fictional crore caps.
+  - IP/EQ/4.3.1 industry exposure is tested on the **expected allotment** (₹595 / 25 = ₹23.80
+    crore), not on the application. Existing ₹14 + ₹23.80 = ₹37.80 ≤ ₹50: **Pass**.
+  - IP/EQ/4.2.5 holding after allotment is under 1%: **Pass**.
+  - IP/EQ/4.4.2 Mainboard aggregate is **Pass, near limit**, with **₹29 crore** headroom in
+    the synthetic twin.
+- **Say:** "The bank bids the full book. The ₹50 crore industry cap and the 1% holding cap
+  are tested on what we expect to be allotted, as in the bank's working. The engine never
+  says invest or don't invest."
+- **Do:** leave the bid at `595`, set expected QIB oversubscription to `10` → **Run what-if**.
+- **See:** the sizing panel (allotment ₹59.50 crore). 4.3.1 turns **Fail** (₹14 + ₹59.50 =
+  ₹73.50 > ₹50) and 4.2.5 turns **Fail** (holding above 1%). The saved analysis is unchanged;
+  only an audit event is written.
 - No screenshot of this beat in the captured set.
 
 ## 6. IC Note and the Excel Working (0:50)
 
 - **Do:** tab **IC Note** → line "Profit after tax (FY2026)" → click its **RHP p.…** chip.
 - **See:** the source pane opens on the RHP page with the line highlighted. Every line is
-  tagged EXTRACTED (blue), CALCULATED (green) or AI NARRATIVE (violet); exceptions are amber.
+  tagged EXTRACTED (blue), CALCULATED (green), AI NARRATIVE (violet) or TEMPLATE (memo lines);
+  exceptions are amber. The note follows the bank's 17-section layout.
   Most narrative sections read "AI narrative unavailable – reviewer to draft": the local 7B
   model's sentences mostly failed the critic, and we show the fallback rather than unchecked
   prose. Recommendation is blank, for the committee.
 - **Do:** tab **Outputs** → `IPO_Working_v1.xlsx` → open in Excel.
 - **See:** live formulas, the colour legend, a source-page comment on each input cell. Every
-  formula was recomputed independently before release (133 formulas, 0 mismatches).
+  formula was recomputed independently before release (0 mismatches).
 - Screen: [10-note-click-to-source](demo-screens/10-note-click-to-source.png).
 
 ## 7. Review loop (1:20)

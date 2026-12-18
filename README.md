@@ -8,7 +8,7 @@ RHP, about 550 pages) and drafts the two documents a bank's debt capital markets
 prepares by hand before investing in an IPO:
 
 - an **IPO Working**: an Excel workbook with live formulas;
-- an **Investment Committee (IC) Note**: Word and PDF, 10 sections.
+- an **Investment Committee (IC) Note**: Word and PDF, in the bank's 17-section layout.
 
 It also writes an **Exception Report** and a hash-chained **Audit Trail**. A reviewer workspace
 lets people check each number against its highlighted source line, correct it with a reason,
@@ -32,7 +32,7 @@ The judging rubric (problem statement, §6) weights:
 | Numerical accuracy | 20% | 100% | Decimal engine, live Excel formulas, independent recalculation ([ADR 0001](docs/adr/0001-deterministic-numbers-llm-reads-and-writes.md)) |
 | Source traceability | 15% | 100% of material facts | Every fact cites (document, page, quote); click-to-source highlight |
 | Policy compliance | 15% | all limits tested, breaches and uncertainty flagged | Policy as YAML with clause refs; any uncertainty gives MANUAL_REVIEW and a BLOCKED conclusion |
-| Output completeness | 10% | ≥ 90% of note sections | 10-section note; unsupported prose falls back visibly ([ADR 0006](docs/adr/0006-placeholders-only-narrative.md)) |
+| Output completeness | 10% | ≥ 90% of note sections | 17-section note in the bank's layout; unsupported prose falls back visibly ([ADR 0006](docs/adr/0006-placeholders-only-narrative.md)) |
 | Productivity | 10% | ≥ 60% less drafting time | Full first draft from the pipeline; timed in the scorecard |
 | Usability and auditability | 10% | correct, approve, regenerate, version history | Append-only overrides, versioned outputs, diff, maker-checker, hash-chained audit ([ADR 0005](docs/adr/0005-append-only-audit-hash-chain.md)) |
 
@@ -150,13 +150,14 @@ path, what appears on screen and a screenshot from [docs/demo-screens/](docs/dem
 From `saakshya eval all` on both cases (provider `replay`, the recorded `qwen2.5:7b` run), and
 from [docs/bakeoff.md](docs/bakeoff.md).
 
-Both answer keys were hand-verified by the user on 2026-12-18, so extraction accuracy is now
-scored against the 95% target and shows FAIL: recall is the honest weak side. The policy rules
-were signed off the same day.
+Both answer keys were hand-verified by the user on 2026-12-18 (four later Tonbo fields on
+2026-12-19), so extraction accuracy is scored against the 95% target and shows FAIL: recall
+is the honest weak side. The rewritten policy rules (v4.0) are unsigned until a person signs
+them again, so conclusions are marked provisional.
 
 | Rubric | Item | Tonbo (mainboard) | Govindah (SME) |
 |---|---|---|---|
-| Extraction accuracy | Accuracy vs the verified answer key | 78.4% (116/148), FAIL | 37.3% (22/59), FAIL |
+| Extraction accuracy | Accuracy vs the verified answer key | scored on 152 Tonbo entries, FAIL if below 95% | 37.3% (22/59), FAIL |
 | Extraction accuracy | Usable values that are wrong | **0** (99/99 usable correct) | **0** (4/4) |
 | Numerical accuracy | Working formulas recomputed independently | 144, 0 mismatches; masked 122, 0 | 32, 0 mismatches; masked 32, 0 |
 | Numerical accuracy | Metrics agree with the prospectus's own figure | 100% (10/10) | nothing to cross-check, INFO |
@@ -182,13 +183,14 @@ How to read it:
   more to draft the narrative; against the assumed 16-hour manual baseline that is still about
   94% saved. The baseline (two analyst-days) is an assumption in `config/eval.yaml`; substitute
   your own.
-- **Tonbo's policy conclusion is BLOCKED.** The price band (₹665–700) now comes from NSE's
-  security-parameters sheet, so IP/EQ/4.2.2 (size: market cap ₹4,009.75 crore at the cap
-  against ₹2,000 crore) and 4.2.5 (holding: 0.25% at a ₹10 crore bid) pass. Two rules still
-  need a person: 4.2.1 (rating: the Offer is unrated, and no rating rationale is in the pack)
-  and 4.2.4 (free float: the promoters' post-issue holding is not read yet). 4.3.1 (industry
-  exposure) passes near the limit at a ₹10 crore bid (38 + 10 = 48 ≤ 50) and fails at ₹15 crore
-  (53). Govindah is also BLOCKED.
+- **Tonbo's default proposal is the full book: ₹595 crore at 25x expected QIB oversubscription.**
+  Limits are percentages of the bank's net worth or capital. Industry concentration (₹50 crore)
+  and the 1% holding cap are tested on the expected allotment (₹23.80 crore), as in the bank's
+  working. At 25x those tests pass; the Mainboard aggregate limit is near the limit with ₹29
+  crore headroom in the synthetic twin. Changing oversubscription to 10x in the what-if makes
+  both the ₹50 crore cap and the 1% holding fail. The twin CME statement disagrees with itself
+  (direct exposure above overall) and is reported as a conflict. The rating rationale is in
+  the pack. Rules are unsigned, so the conclusion is provisional. Govindah is also BLOCKED.
 - **A live New IPO run, measured (2026-12-17).** The Govindah prospectus (432 pages) uploaded
   through the New IPO page as `govindah-live`, with `qwen2.5:7b` on a laptop: register 0 s, read
   and OCR 1 min 51 s, extract and verify 50 min 55 s, analyse 11 s, write the outputs 6 min 36 s,
@@ -215,15 +217,15 @@ python -m uv sync
 python -m uv run saakshya users sync
 python -m uv run saakshya seed tonbo --allow-missing
 python -m uv run saakshya extract tonbo --provider replay
-python -m uv run saakshya analyse tonbo --bid 10
-python -m uv run saakshya whatif tonbo --bid 15          # audited, nothing saved
+python -m uv run saakshya analyse tonbo                 # case default: ₹595 crore, 25x
+python -m uv run saakshya whatif tonbo --bid 595 --oversubscription 10   # audited, nothing saved
 python -m uv run saakshya render tonbo --provider replay
 python -m uv run saakshya eval all                        # writes storage/eval/scorecard.{json,md}
 python -m uv run saakshya verify-audit --case tonbo
 ```
 
-Repeat seed/extract/analyse/render for `govindah` (bid `1`). Tonbo needs `--allow-missing`
-because five of its public files are not in the repo (see Limitations).
+Repeat seed/extract/analyse/render for `govindah` (the case default bid). Tonbo needs
+`--allow-missing` only if an optional file is absent.
 
 Serve the API and the web app:
 
@@ -244,8 +246,8 @@ Tests and checks:
 
 ```
 scripts/ci.ps1                     # what CI runs: ruff + pytest, then npm ci, lint, test, build
-cd backend;  python -m uv run pytest -q     # 1250 passed, 1 skipped (Hindi OCR); SAAKSHYA_STORAGE_DIR unset
-cd frontend; npm test -- --run              # 77 tests
+cd backend;  python -m uv run pytest -q     # 1358 passed, 1 skipped; SAAKSHYA_STORAGE_DIR unset
+cd frontend; npm test -- --run              # 114 tests
 cd frontend; $env:E2E_BASE_URL = "http://localhost:8080"; npm run e2e   # Playwright smoke; writes to that stack
 ```
 
@@ -276,18 +278,19 @@ one. GitHub Actions runs the same steps as `scripts/ci.ps1` (`.github/workflows/
 
 ## Limitations (read before judging)
 
-- **Small answer keys.** Both keys are hand-verified (2026-12-18), but they are small: 148
+- **Small answer keys.** Both keys are hand-verified, but they are small: 152
   entries for Tonbo, 59 for Govindah. Extraction accuracy is below the 95% target on both
   (the scorecard says FAIL), while no wrong value has been marked usable on either.
 - **Tonbo evidence pack.** The anchor allocation letter (BSE), NSE's pre- and post-anchor
   security-parameter sheets, and the Financial Express and Jansatta price-band ads were added
-  on 2026-12-18 (sources and hashes in `data/cases/tonbo/ACQUISITION.md`). No rating rationale
-  was found, so IP/EQ/4.2.1 stays with a person. The ads are image-only scans read by OCR; the
-  pipeline takes the price band from the NSE sheet, not the ads. No cross-document conflict
-  turned up, so the conflict resolver is built and tested but has no real conflict to show.
-- **Signed-off policy, synthetic content.** The policy rules were signed off by the user on
-  2026-12-18, so conclusions are no longer marked provisional. The policy itself is synthetic
-  (below).
+  on 2026-12-18 (sources and hashes in `data/cases/tonbo/ACQUISITION.md`). The Crisil rating
+  rationale is now in the pack. The ads are image-only scans read by OCR; the pipeline takes
+  the price band from the NSE sheet, not the ads. No cross-document field conflict turned up.
+  The synthetic CME statement disagrees with itself (direct exposure above overall); that is
+  the conflict the demo shows.
+- **Unsigned policy, synthetic content.** The rewritten rules (v4.0) follow the bank's real
+  limits but stay unsigned until a person signs them again, so conclusions are provisional.
+  The policy text is the synthetic twin (below).
 - **Synthetic bank data.** The investment policy extract and the CME (capital market exposure)
   summary are fictional, watermarked "SYNTHETIC – FOR PROTOTYPE", and name no real bank. The
   demo users are fictional too.
