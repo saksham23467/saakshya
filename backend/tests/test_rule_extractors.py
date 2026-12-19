@@ -381,6 +381,7 @@ def test_registry():
         "offer_reservations",
         "incorporation",
         "business_profile",
+        "period_rows",
         "rating_rationale",
     }
 
@@ -582,6 +583,27 @@ def test_anchor_count_stops_when_the_scheme_table_restarts(session, case):
     got = _by(cands)
     assert got[("anchor.anchor_investor_count", None)].value == "3"
     _check_evidence(session, [got[("anchor.anchor_investor_count", None)]])
+
+
+def test_period_rows_keep_the_june_quarter_out_of_fy2026(session, case):
+    from saakshya.extract.rules import period_rows
+
+    contingent = _lines([
+        "(All amounts are in Million of Indian Rupees, unless otherwise stated)",
+        "Particulars 30-Jun-26 31-Mar-26 31-Mar-25 31-Mar-24",
+        "Contingent Liabilities a) Bank Guarantees 789.34 687.12 468.60 426.77",
+    ])
+    customers = _lines([
+        "Particulars Three months ended June 30, 2026 Fiscal 2026 Fiscal 2025 Fiscal 2024",
+        "Top 10 customers 353.48 98.17 2,822.25 77.83 4,479.25 95.49 3,618.10 84.50",
+    ])
+    d = _doc(session, case, [contingent, customers])
+    got = _by(period_rows(session, case.id, d, catalog=CATALOG))
+    assert got[("financial.contingent_liabilities", "FY2026")].value == "68.712"
+    assert got[("financial.contingent_liabilities", "Q1FY2027")].value == "78.934"
+    assert got[("risk.top_customer_concentration", "FY2026")].value == "77.83"
+    assert got[("risk.top_customer_concentration", "Q1FY2027")].value == "98.17"
+    _check_evidence(session, list(got.values()))
 
 
 def test_price_range_ignores_the_rhp_placeholder_and_a_reversed_range(session, case):

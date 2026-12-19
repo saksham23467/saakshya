@@ -254,6 +254,13 @@ def the_offer(
         if pure_ofs:
             for m in _COMPRISES_OFS.finditer(flat):
                 add("issue.total_issue_shares", page, _fmt(_int(m[1])), m[0])
+                # The catalog field is fresh issue / offer for sale, not the book-building method.
+                c = _make(
+                    case_id=case_id, document=document, spec=cat.get("issue.issue_type"),
+                    page=page, value="Offer for Sale", quote=m[0], name="the_offer", run_id=run_id,
+                )  # fmt: skip
+                if c is not None:
+                    out.append(c)
         faces = list(_FACE.finditer(flat))
         if faces and len({Decimal(m[1]) for m in faces}) == 1:
             m = faces[0]
@@ -836,6 +843,76 @@ def business_profile(
     return _consistent(out, _numeric_field(cat))
 
 
+# --- period rows the column finder misreads -------------------------------------------------
+
+_CONTINGENT = re.compile(
+    r"Contingent Liabilities\s+a\)\s+Bank Guarantees\s+"
+    r"(\d{1,3}(?:,\d{2,3})*\.\d{2})\s+(\d{1,3}(?:,\d{2,3})*\.\d{2})\s+"
+    r"(\d{1,3}(?:,\d{2,3})*\.\d{2})\s+(\d{1,3}(?:,\d{2,3})*\.\d{2})",
+    re.IGNORECASE,
+)
+_CONTINGENT_HEADER = re.compile(
+    r"30-Jun-26\s+31-Mar-26\s+31-Mar-25\s+31-Mar-24", re.IGNORECASE
+)
+_TOP10 = re.compile(
+    r"Top\s+10\s+customers\s+"
+    r"\d{1,3}(?:,\d{2,3})*\.\d{2}\s+(\d{1,3}\.\d{2})\s+"
+    r"\d{1,3}(?:,\d{2,3})*\.\d{2}\s+(\d{1,3}\.\d{2})\s+"
+    r"\d{1,3}(?:,\d{2,3})*\.\d{2}\s+(\d{1,3}\.\d{2})\s+"
+    r"\d{1,3}(?:,\d{2,3})*\.\d{2}\s+(\d{1,3}\.\d{2})",
+    re.IGNORECASE,
+)
+_TOP10_HEADER = re.compile(
+    r"Three months ended\s+June 30,\s+2026\s+Fiscal\s+2026\s+Fiscal\s+2025\s+Fiscal\s+2024",
+    re.IGNORECASE,
+)
+_ROW_PERIODS = ("Q1FY2027", "FY2026", "FY2025", "FY2024")
+
+
+def period_rows(
+    session: Session,
+    case_id: int,
+    document: Document,
+    *,
+    catalog: FieldCatalog | None = None,
+    run_id: str = "",
+) -> list[FieldCandidate]:
+    """Contingent liabilities and top-10 customer concentration, read from the printed
+    row only when the page header states the four periods in order. The column finder
+    misreads both tables, and a model that takes the first percentage puts the June
+    quarter figure in the FY2026 column."""
+    if not _is_rhp(document):
+        return []
+    cat = catalog or _default_catalog()
+    out: list[FieldCandidate] = []
+    for page in _pages(session, document, None):
+        flat = _flat(page.text or "")
+        if _CONTINGENT_HEADER.search(flat):
+            for m in _CONTINGENT.finditer(flat):
+                for period, raw in zip(_ROW_PERIODS, m.groups(), strict=True):
+                    value = _fmt(to_canonical(Decimal(raw.replace(",", "")), "million", Unit.INR_crore))
+                    c = _make(
+                        case_id=case_id, document=document,
+                        spec=cat.get("financial.contingent_liabilities"), page=page,
+                        value=value, quote=m[0], name="period_rows", run_id=run_id,
+                        period=period, scale="million", row_label="Contingent Liabilities",
+                    )  # fmt: skip
+                    if c is not None:
+                        out.append(c)
+        if _TOP10_HEADER.search(flat):
+            for m in _TOP10.finditer(flat):
+                for period, raw in zip(_ROW_PERIODS, m.groups(), strict=True):
+                    c = _make(
+                        case_id=case_id, document=document,
+                        spec=cat.get("risk.top_customer_concentration"), page=page,
+                        value=_fmt(Decimal(raw)), quote=m[0], name="period_rows", run_id=run_id,
+                        period=period, scale="none", row_label="Top 10 customers",
+                    )  # fmt: skip
+                    if c is not None:
+                        out.append(c)
+    return _consistent(out, _numeric_field(cat))
+
+
 # --- rating_rationale ------------------------------------------------------------------------
 
 _LT_RATING = re.compile(
@@ -905,5 +982,6 @@ RULE_EXTRACTORS: dict[str, RuleExtractor] = {
     "offer_reservations": offer_reservations,
     "incorporation": incorporation,
     "business_profile": business_profile,
+    "period_rows": period_rows,
     "rating_rationale": rating_rationale,
 }

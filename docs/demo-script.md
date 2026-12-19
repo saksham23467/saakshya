@@ -71,20 +71,21 @@ Version numbers: a fresh Docker stack starts each case at **v1**, so the regener
   inconsistency in the bank's data. The field-level resolver (side-by-side candidates, a
   required rationale, audited) stays covered by tests.
 - **Do instead, the correction flow:** **Fields** → filter `top_customer` → row **FY2026**.
-  It shows **98.17** in **Review**.
-- **Say:** "The extractor took 98.17 from the June 2026 quarter column. The FY2026 figure on the same row
-  is 77.83. The gates did not let it through as usable."
+  It shows **77.83** in **Review**.
+- **Say:** "77.83 is the FY2026 percentage on RHP page 29. The June quarter on the same row is
+  98.17. The figure stays in review because the row label wraps, so the column check cannot
+  confirm it on its own. A reviewer confirms it against the page."
 - **Do:** **Correct** → Value `77.83`; Document RHP, Page `29`; Quote from the page
-  `Top 10 customers 353.48 98.17 2,822.25 77.83`; Reason (required), e.g. "98.17 is the June
-  2026 quarter column; FY2026 is 77.83 on the same row." → **Save correction**.
+  `Top 10 customers 353.48 98.17 2,822.25 77.83`; Reason (required), e.g. "Confirmed: FY2026
+  top-10 customer share is 77.83 on RHP p.29; 98.17 is the June 2026 quarter." → **Save correction**.
 - **See:** "Regenerate to apply corrections". The original candidate is untouched; the
   correction is a new append-only row plus an audit event. A quote that is not on the page, a
   value not in the quote, or a blank reason is refused with nothing written.
 - Screens: [05-conflicts](demo-screens/05-conflicts.png),
   [06-correction-dialog](demo-screens/06-correction-dialog.png),
   [07-correction-saved](demo-screens/07-correction-saved.png).
-- Note: the automated capture (`npm run capture`) re-enters the existing value 98.17 with its
-  own quote, because it only exercises the mechanics. Use 77.83 when presenting.
+- Note: the automated capture (`npm run capture`) re-enters the existing value with its own
+  quote, because it only exercises the mechanics.
 
 ## 5. Policy (1:00)
 
