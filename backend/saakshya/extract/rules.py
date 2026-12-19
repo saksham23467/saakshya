@@ -394,6 +394,10 @@ class _PageGeom:
         self.words = [WordBox(**w) for w in json.loads(page.words_json or "[]")]
         self.columns: list[Column] = find_period_columns(self.words, page.text)
         self.scale = unit_scale(page.text)
+        if self.scale is None:
+            # A later note such as "(previous year: Rs. 10)" or "(in Rs)" can hide the
+            # header unit. The header is the table's own scale when it states one.
+            self.scale = unit_scale((page.text or "")[:400])
         self.cash_flow = bool(CASH_FLOW_PAGE.search(normalise_text(page.text)))
 
 
@@ -466,6 +470,12 @@ def restated_summary(
         # (Tonbo cash sits on the net-debt reconciliation). Search the rest of
         # the RHP only when the routed pages yielded no row for this field.
         if not found:
+            for no in by_no:
+                if no not in seen:
+                    take(no)
+        # A rounded crore summary can sit outside the restated statements and disagree
+        # with the lakh figure. Read the rest of the RHP so the disagreement is seen.
+        if spec.id == "financial.net_worth":
             for no in by_no:
                 if no not in seen:
                     take(no)
@@ -913,6 +923,72 @@ def period_rows(
     return _consistent(out, _numeric_field(cat))
 
 
+# --- basis of price, employees, selling shareholders ----------------------------------------
+
+_INDUSTRY_PE = re.compile(
+    r"the highest P/E ratio is (\d+\.\d+), the lowest P/E ratio is (\d+\.\d+) "
+    r"and the average P/E ratio is (\d+\.\d+)",
+    re.IGNORECASE,
+)
+_EMPLOYEES = re.compile(
+    r"we had (\d{1,3}(?:,\d{2,3})*|\d+) permanent employees", re.IGNORECASE
+)
+_SELLER = re.compile(
+    r"BY ([A-Z][A-Z0-9 .,&'’\-]{2,80}?)(?:,| \(| UP TO)",
+)
+
+
+def offer_facts(
+    session: Session,
+    case_id: int,
+    document: Document,
+    *,
+    catalog: FieldCatalog | None = None,
+    run_id: str = "",
+) -> list[FieldCandidate]:
+    """Industry P/E from the basis-for-offer-price sentence, the permanent-employee count,
+    and the selling shareholders named on the cover. A conflicting second reading emits nothing."""
+    if not _is_rhp(document):
+        return []
+    cat = catalog or _default_catalog()
+    out: list[FieldCandidate] = []
+
+    def add(fid: str, page: Page, value: str, quote: str, row: str | None = None) -> None:
+        c = _make(
+            case_id=case_id, document=document, spec=cat.get(fid), page=page, value=value,
+            quote=quote, name="offer_facts", run_id=run_id, row_label=row,
+        )  # fmt: skip
+        if c is not None:
+            out.append(c)
+
+    for page in _pages(session, document, None):
+        flat = _flat(page.text or "")
+        for m in _INDUSTRY_PE.finditer(flat):
+            add("valuation.industry_pe_highest", page, m[1], f"the highest P/E ratio is {m[1]}",
+                "highest P/E ratio")
+            add("valuation.industry_pe_lowest", page, m[2], f"the lowest P/E ratio is {m[2]}",
+                "lowest P/E ratio")
+            add("valuation.industry_pe_average", page, m[3], f"the average P/E ratio is {m[3]}",
+                "average P/E ratio")
+        for m in _EMPLOYEES.finditer(flat):
+            add("issuer.employee_count", page, m[1].replace(",", ""), m[0], "permanent employees")
+        marker = "PROMOTER SELLING SHAREHOLDERS"
+        end_marker = "OTHER SELLING SHAREHOLDERS"
+        if marker in flat and end_marker in flat:
+            start = flat.find("BY ")
+            # The cover names each seller after BY, and closes the list at the last defined term.
+            close = flat.find(end_marker)
+            span = flat[start:close] if start >= 0 and close > start else ""
+            names = []
+            for m in _SELLER.finditer(span):
+                name = " ".join(m[1].split())
+                if name not in names and "SELLING" not in name:
+                    names.append(name)
+            if len(names) >= 2 and span and len(span) <= 1600:
+                add("issue.selling_shareholders", page, span.strip(" ,"), span.strip(" ,"))
+    return _consistent(out, _numeric_field(cat))
+
+
 # --- rating_rationale ------------------------------------------------------------------------
 
 _LT_RATING = re.compile(
@@ -983,5 +1059,6 @@ RULE_EXTRACTORS: dict[str, RuleExtractor] = {
     "incorporation": incorporation,
     "business_profile": business_profile,
     "period_rows": period_rows,
+    "offer_facts": offer_facts,
     "rating_rationale": rating_rationale,
 }

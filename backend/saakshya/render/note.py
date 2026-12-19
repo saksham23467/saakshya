@@ -423,8 +423,11 @@ class _Filler:
 
 def conclusion_text(analysis) -> str:
     p = analysis.policy
+    conclusion = getattr(getattr(analysis, "run", None), "conclusion", None) or p.conclusion
     tail = " (provisional \u2013 rules not signed off)" if p.provisional else ""
-    return f"Policy screen: {p.conclusion}{tail}"
+    if conclusion == "BLOCKED" and p.conclusion == "CLEAR":
+        tail += "; a hard-block exception is still open"
+    return f"Policy screen: {conclusion}{tail}"
 
 
 def _narrative_lines(res: NarrativeResult, fl: _Filler, source: str = "RHP") -> list[NoteLine]:

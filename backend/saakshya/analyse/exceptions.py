@@ -67,8 +67,9 @@ def build_exceptions(
             what = "missing" if f.status == "MISSING" else "only in an inadmissible document"
             msg = f"{w} {what}" + (f" ({why})" if why else "")
             if is_critical:
-                add("missing_field", "high", True, "field", f.field_id, f.period,
-                    f"critical field {msg}")  # fmt: skip
+                hard, note = _missing_critical(f.field_id, metrics)
+                add("missing_field", "high", hard, "field", f.field_id, f.period,
+                    f"critical field {msg}{note}")  # fmt: skip
             else:
                 add("missing_field", "low", False, "field", f.field_id, f.period, msg)
         elif f.status == "CONFLICT":
@@ -117,6 +118,30 @@ def build_exceptions(
         add("low_confidence", "medium", False, "rule", "interim_loss", None,
             f"interim loss: {policy.interim_loss}")  # fmt: skip
     return out
+
+
+# The RHP leaves these as [●] until the price is fixed, or states no grand total.
+# A calculated substitute, or a documented absence, is not an open critical gap.
+_PLACEHOLDER_COVERED = {
+    "issue.total_issue_size_at_upper": "issue_size_at_upper",
+    "issue.ofs_size": "issue_size_at_upper",
+    "issue.market_capitalisation_at_upper": "market_cap_at_upper",
+    "issuer.promoter_group_holding_post_issue": None,
+    "risk.outstanding_litigation_count": None,
+}
+
+
+def _missing_critical(field_id: str, metrics: list[MetricResult]) -> tuple[bool, str]:
+    """Whether a missing critical field still hard-blocks, and a note explaining why not."""
+    if field_id not in _PLACEHOLDER_COVERED:
+        return True, ""
+    metric_id = _PLACEHOLDER_COVERED[field_id]
+    if metric_id is None:
+        return False, "; the prospectus states no figure for this field"
+    ok = any(m.metric_id == metric_id and m.status == "OK" and m.result is not None for m in metrics)
+    if ok:
+        return False, f"; the prospectus prints [●], and {metric_id} is calculated from the share count and the price band"
+    return True, ""
 
 
 def dismiss_exceptions(

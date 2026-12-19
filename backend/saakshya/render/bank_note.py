@@ -44,6 +44,8 @@ class NoteContext:
     cme: object = None
     case_cfg: object = None
     profile: str = "mainboard"
+    anchor_names: tuple[str, ...] = ()
+    anchor_cite: str | None = None
 
 
 def _crore(v: Decimal | str | None) -> str:
@@ -266,6 +268,8 @@ def deviation(fl: _Filler, analysis, ctx: NoteContext) -> list[NoteLine]:
 
 def anchor_quality(fl: _Filler, analysis, ctx: NoteContext) -> list[NoteLine]:
     """The anchor book in two lines: size and price, and domestic mutual fund participation."""
+    from saakshya.render.note import NoteLine
+
     return [
         _compose(fl, "Anchor book",
                  "{{field:anchor.anchor_portion_shares}} shares at {{field:anchor.anchor_price}} = "
@@ -274,6 +278,12 @@ def anchor_quality(fl: _Filler, analysis, ctx: NoteContext) -> list[NoteLine]:
                  "{{field:anchor.anchor_mf_count}} domestic mutual funds through "
                  "{{field:anchor.anchor_mf_scheme_count}} schemes took {{field:anchor.anchor_mf_share}} "
                  "of the anchor book"),
+        *(
+            [NoteLine("CALCULATED", "Anchor investors named in the allocation letter",
+                      ", ".join(ctx.anchor_names),
+                      (ctx.anchor_cite,) if ctx.anchor_cite else (), False)]
+            if ctx.anchor_names else []
+        ),
     ]
 
 

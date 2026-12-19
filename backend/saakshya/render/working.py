@@ -702,11 +702,12 @@ class _Builder:
             self.fill_field_row(sheet, row, label, fid, ref, periods)
         elif kind == "metric" and rest == "policy_conclusion":
             rep = self.a.policy
-            text = rep.conclusion + (" (provisional)" if rep.provisional else "")
+            conclusion = getattr(self.a.run, "conclusion", None) or rep.conclusion
+            text = conclusion + (" (provisional)" if rep.provisional else "")
             sheet.put(row, 1, Cell(value=label))
             sheet.put(row, 2, Cell(value=ref))
-            sheet.put(row, 3, Cell(value=text, tag="CALCULATED" if rep.conclusion == "CLEAR" else "EXCEPTION",
-                                   amber=rep.conclusion != "CLEAR", bold=True))  # fmt: skip
+            sheet.put(row, 3, Cell(value=text, tag="CALCULATED" if conclusion == "CLEAR" else "EXCEPTION",
+                                   amber=conclusion != "CLEAR", bold=True))  # fmt: skip
             sheet.put(row, self.status_col, Cell(value=rep.conclusion))
             if rep.reasons:
                 sheet.put(row, self.source_col, Cell(value=" | ".join(rep.reasons)))

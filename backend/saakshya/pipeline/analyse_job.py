@@ -308,12 +308,16 @@ def run_analysis(
             cme_warnings=ctx.cme.warnings if ctx.cme else (),
         )  # fmt: skip
         fingerprint = inputs_fingerprint(ctx)
+        conclusion = policy.conclusion
+        if conclusion == "CLEAR" and any(item.hard_block for item in items):
+            # A passed policy screen is not a clear conclusion while a hard block is open.
+            conclusion = "BLOCKED"
         run = AnalysisRun(
             id=analysis_id, case_id=case_id, extraction_run_id=extraction_run,
             lifecycle_stage=stage, as_of=as_of, bid_amount=_bid_text(bid),
             oversubscription=_bid_text(assumptions.get("oversubscription")),
             gmp=_bid_text(assumptions.get("gmp")),
-            conclusion=policy.conclusion, provisional=policy.provisional,
+            conclusion=conclusion, provisional=policy.provisional,
         )  # fmt: skip
         session.add(run)
         session.flush()
@@ -329,7 +333,7 @@ def run_analysis(
             after={
                 "extraction_run": extraction_run, "bid_amount": _bid_text(bid),
                 "oversubscription": _bid_text(assumptions.get("oversubscription")),
-                "conclusion": policy.conclusion, "provisional": policy.provisional,
+                "conclusion": conclusion, "provisional": policy.provisional,
                 "inputs": fingerprint,
                 "overrides_applied": applied,
                 "dismissals_carried": carried,

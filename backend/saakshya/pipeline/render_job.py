@@ -43,10 +43,11 @@ from saakshya.analyse.metrics import load_metrics
 from saakshya.audit import append_event
 from saakshya.catalog import load_field_catalog
 from saakshya.db import iso_utc, utc_now
+from saakshya.domain import DocType
 from saakshya.extract.llm_extract import case_periods
 from saakshya.index.page_index import PageIndex
 from saakshya.llm import make_provider
-from saakshya.models import Case, Document, OutputVersion
+from saakshya.models import Case, Document, OutputVersion, Page
 from saakshya.output_map import load_output_map
 from saakshya.pipeline.analyse_job import latest_analysis, load_analysis
 from saakshya.policy.rules import load_policy_rules
@@ -121,6 +122,7 @@ def _write_pack(
     folder: Path, version: int, analysis, *, omap, specs, periods, rules, lookups, narratives,
     synthetic: bool, issuer: str, case_slug: str, catalog, dismissals, masked: bool,
     profile: str = "mainboard", cme=None, case_cfg=None,
+    anchor_names: tuple[str, ...] = (), anchor_cite: str | None = None,
 ):  # fmt: skip
     """Write the Working (recalculated: a mismatch refuses the render), the note (.docx, .pdf,
     .json) and the exception report (.json, .pdf) of one tier into `folder`."""
@@ -142,7 +144,7 @@ def _write_pack(
         analysis, omap, narratives, version=version, synthetic=synthetic,
         case_name=issuer, lookups=lookups, catalog=catalog, specs=specs, masked=masked,
         context=NoteContext(rules=rules, cme=None if masked else cme, case_cfg=case_cfg,
-                            profile=profile),
+                            profile=profile, anchor_names=anchor_names, anchor_cite=anchor_cite),
     )  # fmt: skip
     write_docx(note, folder / f"IC_Note_v{version}.docx")
     write_pdf(note, folder / f"IC_Note_v{version}.pdf")
@@ -155,6 +157,43 @@ def _write_pack(
         dismissals=dismissals,
     )  # fmt: skip
     return recalc
+
+
+def _anchor_rows(session: Session, case_id: int) -> tuple[tuple[str, ...], str | None]:
+    """Names on the anchor allocation letter, in serial order, stopping when the table restarts."""
+    doc = session.scalar(
+        select(Document).where(Document.case_id == case_id, Document.doc_type == DocType.anchor_filing)
+    )
+    if doc is None:
+        return (), None
+    names: list[str] = []
+    cite = None
+    expect = 1
+    for page in session.scalars(select(Page).where(Page.document_id == doc.id).order_by(Page.page_no)):
+        flat = " ".join((page.text or "").split())
+        if "name of the anchor investor" not in flat.lower():
+            continue
+        for m in re.finditer(r"(?:^|\s)(\d{1,3})\.\s+([A-Z][A-Z0-9 .,&'’\-()/]{2,160}?)\s+\d", flat):
+            n = int(m[1])
+            if n != expect:
+                return tuple(names), cite
+            names.append(" ".join(m[2].split()))
+            cite = f"Anchor filing p.{page.page_no}"
+            expect += 1
+    return tuple(names), cite
+
+
+def _anchor_names(session: Session, analysis) -> tuple[str, ...]:
+    """The letter's names, only when the serial run matches the extracted investor count."""
+    names, _cite = _anchor_rows(session, analysis.run.case_id)
+    fact = next((f for f in analysis.facts if f.field_id == "anchor.anchor_investor_count"), None)
+    if fact is None or fact.value is None or str(len(names)) != str(fact.value).split(".")[0]:
+        return ()
+    return names
+
+
+def _anchor_cite(session: Session, case_id: int) -> str | None:
+    return _anchor_rows(session, case_id)[1]
 
 
 def _sha(path: Path) -> str:
@@ -239,6 +278,8 @@ def render_outputs(
             "narratives": narratives, "synthetic": synthetic, "issuer": issuer,
             "case_slug": case_slug, "catalog": catalog, "profile": case.issue_profile.value,
             "cme": actx.cme, "case_cfg": actx.case_cfg,
+            "anchor_names": _anchor_names(session, analysis),
+            "anchor_cite": _anchor_cite(session, case_id) if _anchor_names(session, analysis) else None,
         }  # fmt: skip
         recalc = _write_pack(tmp, version, analysis, lookups=lookups, dismissals=dismissals,
                              masked=False, **common)  # fmt: skip

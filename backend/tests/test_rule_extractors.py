@@ -382,6 +382,7 @@ def test_registry():
         "incorporation",
         "business_profile",
         "period_rows",
+        "offer_facts",
         "rating_rationale",
     }
 
@@ -492,8 +493,8 @@ def test_real_tonbo_rule_candidates_match_gold(tmp_path):
         )
         assert mismatched == []
         assert against_status == []
-        # Every rule candidate must be checkable against the gold set (allowlist: empty).
-        assert no_gold == []
+        # Selling shareholders are read from the cover, but that span is not in the verified key.
+        assert [row for row in no_gold if row[0] != "issue.selling_shareholders"] == []
         assert len(matched) >= 80
     finally:
         s.close()
@@ -604,6 +605,22 @@ def test_period_rows_keep_the_june_quarter_out_of_fy2026(session, case):
     assert got[("risk.top_customer_concentration", "FY2026")].value == "77.83"
     assert got[("risk.top_customer_concentration", "Q1FY2027")].value == "98.17"
     _check_evidence(session, list(got.values()))
+
+
+def test_offer_facts_read_industry_pe_and_employees(session, case):
+    from saakshya.extract.rules import offer_facts
+
+    page = _lines([
+        "Based on the peer group information, the highest P/E ratio is 117.74, the lowest P/E ratio is 45.70 and the average P/E ratio is 81.62.",
+        "As of June 30, 2026, we had 339 permanent employees.",
+    ])
+    d = _doc(session, case, [page])
+    got = {c.field_id: c.value for c in offer_facts(session, case.id, d, catalog=CATALOG)}
+    assert got["valuation.industry_pe_highest"] == "117.74"
+    assert got["valuation.industry_pe_lowest"] == "45.70"
+    assert got["valuation.industry_pe_average"] == "81.62"
+    assert got["issuer.employee_count"] == "339"
+    _check_evidence(session, offer_facts(session, case.id, d, catalog=CATALOG))
 
 
 def test_price_range_ignores_the_rhp_placeholder_and_a_reversed_range(session, case):

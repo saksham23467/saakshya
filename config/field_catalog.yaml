@@ -182,6 +182,8 @@ fields:
 
 - id: issuer.employee_count
   label: Number of employees
+  row_labels:
+  - permanent employees
   category: issuer
   unit: count
   periods: point_in_time
@@ -817,6 +819,7 @@ fields:
   - Profit for the year
   - Profit for the period
   - Profit After Tax
+  - Profit/(Loss) for the Year
   category: financial
   unit: INR_crore
   periods: annual_3_plus_stub
@@ -1241,6 +1244,8 @@ fields:
 
 - id: valuation.industry_pe_highest
   label: Industry P/E highest
+  row_labels:
+  - highest P/E ratio
   category: valuation
   unit: ratio
   periods: point_in_time
@@ -1256,6 +1261,8 @@ fields:
 
 - id: valuation.industry_pe_lowest
   label: Industry P/E lowest
+  row_labels:
+  - lowest P/E ratio
   category: valuation
   unit: ratio
   periods: point_in_time
@@ -1271,6 +1278,8 @@ fields:
 
 - id: valuation.industry_pe_average
   label: Industry P/E average
+  row_labels:
+  - average P/E ratio
   category: valuation
   unit: ratio
   periods: point_in_time

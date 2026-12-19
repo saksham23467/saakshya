@@ -91,7 +91,9 @@ Version numbers: a fresh Docker stack starts each case at **v1**, so the regener
 
 - **Do:** tab **Policy**.
 - **See:** the saved analysis at the case default: **₹595 crore** application and **25x**
-  expected QIB oversubscription. The conclusion is marked **provisional** because the rewritten
+  expected QIB oversubscription. Every policy test passes. The conclusion is **BLOCKED**
+  because the synthetic CME statement disagrees with itself (direct exposure ₹1,246.75 crore
+  is above overall exposure ₹960 crore). It is also marked **provisional** because the rewritten
   rules are not signed off.
   - Limits are percentages of net worth or capital, not the old fictional crore caps.
   - IP/EQ/4.3.1 industry exposure is tested on the **expected allotment** (₹595 / 25 = ₹23.80
