@@ -626,6 +626,90 @@ _SHEET_TEXT = [
 ]  # fmt: skip
 
 
+# The exchange sheet's "Issue size" cell: "Initial Public offer comprising of Fresh issue
+# aggregating up to Rs. 33,500 million (Including Eligible Employee Reservation portion ...)" or
+# "... comprising of Offer for Sale of up to 12,174,046 Equity Shares (including Employee
+# Reservation Portion of up to 14,000 Equity Shares)". The cell is read as one run of text up to
+# the next label ("Face Value"); each fact is quoted from its own contiguous words.
+_SIZE_CELL = re.compile(
+    r"Issue\s+size\s+((?:Initial\s+Public\s+Offer|Initial\s+Public\s+Issue|Public\s+Issue)\b.{10,600}?)"
+    r"(?=\s+Face\s+Value\b|\s+Price\s+(?:Range|Band)\b|\s+Lot\s+size\b)",
+    re.IGNORECASE,
+)
+_AMT = r"(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
+_MONEY_UNIT = {"million": "million", "mn": "million", "crore": "crore", "crores": "crore",
+               "cr": "crore", "lakh": "lakh", "lakhs": "lakh", "lac": "lakh", "lacs": "lakh"}  # fmt: skip
+_MONEY_UNIT_RX = r"(million|mn|crores?|cr|lakhs?|lacs?)\b"
+_SIZE_FRESH_MONEY = re.compile(
+    rf"Fresh\s+(?:Issue|Offer)(?:\s+of\s+up\s+to\s+{_NUM}\s+Equity\s+Shares)?\s+aggregating\s+(?:up\s+)?to\s+"
+    rf"{_RUPEE}\s*{_AMT}\s*{_MONEY_UNIT_RX}", re.IGNORECASE)  # fmt: skip
+_SIZE_OFS_MONEY = re.compile(
+    rf"Offer\s+for\s+Sale(?:\s+of\s+up\s+to\s+{_NUM}\s+Equity\s+Shares)?\s+aggregating\s+(?:up\s+)?to\s+"
+    rf"{_RUPEE}\s*{_AMT}\s*{_MONEY_UNIT_RX}", re.IGNORECASE)  # fmt: skip
+_SIZE_FRESH_SHARES = re.compile(
+    rf"Fresh\s+(?:Issue|Offer)\s+of\s+up\s+to\s+{_NUM}\s+Equity\s+Shares", re.IGNORECASE)
+_SIZE_OFS_SHARES = re.compile(
+    rf"Offer\s+for\s+Sale\s+of\s+up\s+to\s+{_NUM}\s+Equity\s+Shares", re.IGNORECASE)
+_SIZE_EMP_SHARES = re.compile(
+    rf"Employee\s+Reservation\s+Portion\s+of\s+up\s+to\s+{_NUM}\s+Equity\s+Shares", re.IGNORECASE)
+_SIZE_CRORE = {"million": Decimal(1) / 10, "crore": Decimal(1), "lakh": Decimal(1) / 100}
+
+
+def _sheet_issue_size(flat: str) -> list[tuple[str, str, str, str]]:
+    """(field id, value, scale, quote) read from the "Issue size" cell of an exchange sheet.
+
+    Money is stated in million, crore or lakh and the written number is kept (the scale goes on
+    the candidate; the catalog value is in crore). Share counts are only read where the sheet
+    prints them; nothing is added up, so a combined fresh + offer-for-sale cell yields no total.
+    A total is emitted only when the issue is purely one kind (fresh money only, or offer for
+    sale shares only)."""
+    m = _SIZE_CELL.search(flat)
+    if m is None:
+        return []
+    cell = m[1]
+    out: list[tuple[str, str, str, str]] = []
+    fresh_money = _SIZE_FRESH_MONEY.search(cell)
+    ofs_money = _SIZE_OFS_MONEY.search(cell)
+    fresh_shares = _SIZE_FRESH_SHARES.search(cell)
+    ofs_shares = _SIZE_OFS_SHARES.search(cell)
+    has_fresh = re.search(r"\bFresh\s+(?:Issue|Offer)\b", cell, re.IGNORECASE) is not None
+    has_ofs = re.search(r"\bOffer\s+for\s+Sale\b", cell, re.IGNORECASE) is not None
+
+    def money(mm: re.Match[str]) -> tuple[str, str]:
+        """(crore value, written scale) of a money match: the last two groups are the number
+        and its unit word."""
+        unit = _MONEY_UNIT[mm.group(mm.lastindex).lower()]
+        amount = Decimal(mm.group(mm.lastindex - 1).replace(",", ""))
+        return _fmt(amount * _SIZE_CRORE[unit]), unit
+
+    if fresh_money is not None:
+        v, unit = money(fresh_money)
+        quote = f"Issue size {cell[: fresh_money.end()]}"
+        out.append(("issue.fresh_issue_size", v, unit, quote))
+        if not has_ofs:
+            out.append(("issue.total_issue_size_at_upper", v, unit, quote))
+    if ofs_money is not None:
+        v, unit = money(ofs_money)
+        quote = f"Issue size {cell[: ofs_money.end()]}"
+        out.append(("issue.ofs_size", v, unit, quote))
+        if not has_fresh:
+            out.append(("issue.total_issue_size_at_upper", v, unit, quote))
+    if fresh_shares is not None:
+        quote = f"Issue size {cell[: fresh_shares.end()]}"
+        out.append(("issue.fresh_issue_shares", _fmt(_int(fresh_shares[1])), "none", quote))
+        if not has_ofs:
+            out.append(("issue.total_issue_shares", _fmt(_int(fresh_shares[1])), "none", quote))
+    if ofs_shares is not None:
+        quote = f"Issue size {cell[: ofs_shares.end()]}"
+        out.append(("issue.ofs_shares", _fmt(_int(ofs_shares[1])), "none", quote))
+        if not has_fresh:
+            out.append(("issue.total_issue_shares", _fmt(_int(ofs_shares[1])), "none", quote))
+    emp = _SIZE_EMP_SHARES.search(cell)
+    if emp is not None:
+        out.append(("issue.employee_reservation", _fmt(_int(emp[1])), "none", emp[0]))
+    return out
+
+
 def exchange_sheet(
     session: Session,
     case_id: int,
@@ -634,7 +718,8 @@ def exchange_sheet(
     catalog: FieldCatalog | None = None,
     run_id: str = "",
 ) -> list[FieldCandidate]:
-    """Issue facts from an exchange's security-parameter sheet: employee discount, bid lot,
+    """Issue facts from an exchange's security-parameter sheet: the "Issue size" cell (fresh or
+    offer-for-sale money and shares, employee reservation shares), employee discount, bid lot,
     anchor portion, the post-anchor maximum QIB bid ("full book"), lead managers and
     registrar. Each is a fixed label followed by its value; two different readings of one
     field emit nothing."""
@@ -649,8 +734,16 @@ def exchange_sheet(
         if c is not None:
             out.append(c)
 
+    def add_scaled(fid: str, page: Page, value: str, scale: Scale, quote: str) -> None:
+        c = _make(case_id=case_id, document=document, spec=cat.get(fid), page=page, value=value,
+                  quote=quote, name="exchange_sheet", run_id=run_id, scale=scale)  # fmt: skip
+        if c is not None:
+            out.append(c)
+
     for page in _pages(session, document, None):
         flat = _flat(page.text or "")
+        for fid, value, scale, quote in _sheet_issue_size(flat):
+            add_scaled(fid, page, value, scale, quote)  # type: ignore[arg-type]
         for fid, rx in _SHEET_NUM:
             for m in rx.finditer(flat):
                 add(fid, page, _fmt(_int(m[1])), m[0])
@@ -1070,6 +1163,12 @@ def rating_rationale(
     return _consistent(out, _numeric_field(cat))
 
 
+def market_web(*args, **kwargs):
+    from saakshya.extract.market_web import market_web as _run
+
+    return _run(*args, **kwargs)
+
+
 def borrowings_v2(*args, **kwargs):
     from saakshya.extract.borrowings import borrowings_v2 as _run
 
@@ -1091,4 +1190,5 @@ RULE_EXTRACTORS: dict[str, RuleExtractor] = {
     "offer_facts": offer_facts,
     "rating_rationale": rating_rationale,
     "borrowings_v2": borrowings_v2,
+    "market_web": market_web,
 }

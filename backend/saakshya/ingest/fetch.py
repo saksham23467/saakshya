@@ -1,4 +1,4 @@
-"""Fetch a public PDF from an allowlisted host ("Add a document by URL").
+"""Fetch a public PDF (for market snapshots also a web page) from an allowlisted host ("Add a document by URL").
 
 The server fetching a URL someone typed is a classic SSRF risk, so every hop is checked:
 https only, default port, no credentials in the URL, the host on `config/fetch_allowlist.yaml`
@@ -13,6 +13,7 @@ The allowlist of well-known public hosts is the main defence.
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
 import tempfile
 from collections.abc import Callable
@@ -149,6 +150,120 @@ def _save(resp: httpx.Response, requested: str, final: str, dest_dir: Path, max_
             raise FetchError("the link returned something that is not a PDF (save the page as PDF and upload it instead)")
     except BaseException:
         path.unlink(missing_ok=True)
+        raise
+    return FetchedFile(path=path, requested_url=requested, final_url=final, size=size,
+                       fetched_at=datetime.now(UTC))  # fmt: skip
+
+
+# --- market snapshots: HTML / JSON pages (Chittorgarh, InvestorGain, NSE) --------------------------
+
+BROWSER_UA = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/124.0 Safari/537.36"
+)
+SNAPSHOT_MAX_BYTES = 20 * 1024 * 1024
+_NSE_HOSTS = ("nseindia.com", "nseindia.in")
+
+
+def nse_data_url(url: str) -> str:
+    """NSE's issue-information page is drawn by JavaScript from a public JSON feed. For that page
+    return the feed's URL (the data the page itself shows); any other URL comes back unchanged."""
+    from urllib.parse import parse_qs
+
+    parts = urlsplit(url.strip())
+    host = (parts.hostname or "").lower()
+    on_nse = any(host == h or host.endswith("." + h) for h in _NSE_HOSTS)
+    if on_nse and parts.path.rstrip("/") == "/market-data/issue-information":
+        q = parse_qs(parts.query)
+        symbol = (q.get("symbol") or [""])[0].strip().upper()
+        series = (q.get("series") or ["EQ"])[0].strip().upper()
+        if re.fullmatch(r"[A-Z0-9&-]{1,20}", symbol) and re.fullmatch(r"[A-Z0-9]{1,4}", series):
+            return f"https://{parts.hostname}/api/ipo-detail?symbol={symbol}&series={series}"
+    return url
+
+
+def _sniff(head: bytes) -> str | None:
+    """The kind of a downloaded body: pdf, json, html, or None when it is none of them."""
+    stripped = head.lstrip(b"\xef\xbb\xbf \t\r\n")
+    if stripped.startswith(b"%PDF-"):
+        return "pdf"
+    if stripped[:1] in (b"{", b"["):
+        return "json"
+    low = stripped[:4096].lower()
+    if b"<!doctype html" in low or b"<html" in low or b"<head" in low or b"<body" in low:
+        return "html"
+    return None
+
+
+_BOT_CHECK = ("just a moment...", "cf-chl", "attention required! | cloudflare")
+
+
+def fetch_snapshot(
+    url: str,
+    dest_dir: Path,
+    *,
+    allowlist: list[str],
+    resolver: Callable[[str], list[str]] = _resolve,
+    transport: httpx.BaseTransport | None = None,
+    max_bytes: int = SNAPSHOT_MAX_BYTES,
+    timeout: float = TIMEOUT_S,
+) -> FetchedFile:
+    """Fetch ONLY the URL given (plus the fixed JSON feed of an NSE issue page, and redirects the
+    server answers with, each re-checked against the allowlist). Links inside a fetched page are
+    never read or followed. Download a public market page (HTML, the JSON feed behind an NSE page, or a PDF) into
+    dest_dir with every SSRF check fetch_pdf makes. The file gets the suffix of what it really is
+    (.html, .json, .pdf). requested_url is the URL asked for, final_url the one served."""
+    url = url.strip()
+    current = nse_data_url(url)
+    headers = {
+        "user-agent": BROWSER_UA,
+        "accept": "text/html,application/xhtml+xml,application/json,application/pdf;q=0.9,*/*;q=0.8",
+        "accept-language": "en-US,en;q=0.9",
+    }
+    with httpx.Client(transport=transport, follow_redirects=False, timeout=timeout, headers=headers) as client:
+        for _hop in range(MAX_REDIRECTS + 1):
+            _check_url(current, allowlist, resolver)
+            try:
+                with client.stream("GET", current) as resp:
+                    if resp.status_code in _REDIRECTS:
+                        location = resp.headers.get("location")
+                        if not location:
+                            raise FetchError(f"the server answered {resp.status_code} without a location")
+                        current = urljoin(current, location)
+                        continue
+                    if resp.status_code != 200:
+                        raise FetchError(f"the server answered {resp.status_code} for {current}")
+                    return _save_snapshot(resp, url, current, dest_dir, max_bytes)
+            except httpx.HTTPError as exc:
+                raise FetchError(f"the fetch failed: {type(exc).__name__}") from None
+    raise FetchError(f"more than {MAX_REDIRECTS} redirects")
+
+
+def _save_snapshot(
+    resp: httpx.Response, requested: str, final: str, dest_dir: Path, max_bytes: int
+) -> FetchedFile:
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(dir=dest_dir, prefix="snapshot-", suffix=".part")
+    tmp = Path(name)
+    size, head = 0, b""
+    try:
+        with open(fd, "wb") as out:
+            for chunk in resp.iter_bytes(1024 * 1024):
+                size += len(chunk)
+                if size > max_bytes:
+                    raise FetchError(f"the page is larger than {max_bytes // (1024 * 1024)} MB")
+                if len(head) < 4096:
+                    head += chunk[: 4096 - len(head)]
+                out.write(chunk)
+        kind = _sniff(head)
+        if kind is None:
+            raise FetchError("the link returned something that is not a web page, JSON or PDF")
+        if kind == "html" and any(m in head.decode("utf-8", "ignore").lower() for m in _BOT_CHECK):
+            raise FetchError("the site answered with a bot check instead of the page")
+        path = tmp.with_suffix("." + kind)
+        tmp.replace(path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
         raise
     return FetchedFile(path=path, requested_url=requested, final_url=final, size=size,
                        fetched_at=datetime.now(UTC))  # fmt: skip

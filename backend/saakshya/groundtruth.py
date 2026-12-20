@@ -122,12 +122,14 @@ def load_ground_truth(path: Path | str, case: str | None = None) -> GroundTruth:
 def same_text_value(a: str | None, b: str | None) -> bool:
     """Gold comparison for TEXT values only: equal after `normalise_text`, with commas,
     semicolons and line breaks read as spaces ("Tower-II,\n1st C Main" == "Tower-II 1st C Main"),
+    the list words "and" / "&" read as separators too ("BSE, NSE" == "BSE and NSE"),
     and person titles ignored ("Mr. Vishal Jaiswal" == "Vishal Jaiswal").
     Numbers are compared as exact Decimals and dates exactly, never with this."""
     if a is None or b is None:
         return a is b
 
     def flat(s: str) -> str:
-        return " ".join(re.sub(r"[,;\r\n]", " ", strip_honorifics(normalise_text(s))).split())
+        t = re.sub(r"[,;\r\n]", " ", strip_honorifics(normalise_text(s)))
+        return " ".join(re.sub(r"(?<!\w)(?:and|&)(?!\w)", " ", t).split())
 
     return flat(a) == flat(b)

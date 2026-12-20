@@ -168,7 +168,8 @@ def limits_table(fl: _Filler, analysis, ctx: NoteContext) -> list[NoteLine]:
         ]
         cites = (f"Saakshya calculation (policy rule {rid})", "CME summary")
         out.append(NoteLine("CALCULATED", f"{rid} {label}", " \u00b7 ".join(parts), cites,
-                            res.status not in ("PASS", "CONDITIONAL")))  # fmt: skip
+                            res.status not in ("PASS", "CONDITIONAL"),
+                            cells=(label, " \u00b7 ".join(parts))))  # fmt: skip
     return out
 
 
@@ -193,8 +194,10 @@ def exposure_summary(fl: _Filler, analysis, ctx: NoteContext) -> list[NoteLine]:
         total += sub
         detail = "; ".join(f"{h.issuer} {_crore(h.cost)}" for h in rows) or "none"
         out.append(NoteLine("EXTRACTED", portfolio, f"{_crore(sub)} ({detail})", cite,
-                            len(known) < len(rows), fact_refs=("cme:holdings",)))  # fmt: skip
-    out.append(NoteLine("CALCULATED", "Total portfolio exposure", _crore(total), cite))
+                            len(known) < len(rows), fact_refs=("cme:holdings",),
+                            cells=(portfolio, f"{_crore(sub)} ({detail})")))  # fmt: skip
+    out.append(NoteLine("CALCULATED", "Total portfolio exposure", _crore(total), cite,
+                        cells=("Total", _crore(total))))
     overall = cme.values.get("overall_cme_exposure")
     if overall is not None:
         out.append(NoteLine("EXTRACTED", "Capital market exposure as per the statement",

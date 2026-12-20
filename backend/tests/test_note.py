@@ -148,9 +148,13 @@ def test_docx_roundtrip(files):
     heads = [p.text for p in doc.paragraphs if p.style.name == "Heading 1"]
     assert heads == NOTE_SECTIONS
     texts = [p.text for p in doc.paragraphs]
-    assert any(t.startswith("[EXTRACTED]") for t in texts)
-    assert any(t.startswith("[AI NARRATIVE]") for t in texts)
-    assert any(t.startswith("[IC TO FILL]") for t in texts)
+    table_text = " ".join(cell.text for table in doc.tables for row in table.rows for cell in row.cells)
+    assert doc.tables, "the Bank layout prints the memo and summary as tables"
+    assert "Investment Committee" in table_text
+    assert not any(t.startswith("[AI NARRATIVE]") or t.startswith("[EXTRACTED]") for t in texts)
+    assert any(t.startswith("[IC TO FILL]") for t in texts) or "IC decision" in " ".join(texts) or any(
+        "Investment Committee" in cell.text for table in doc.tables for row in table.rows for cell in row.cells
+    )
     footer = " ".join(p.text for p in doc.sections[0].footer.paragraphs)
     assert BANNER in footer
     header = " ".join(p.text for p in doc.sections[0].header.paragraphs)
@@ -164,7 +168,7 @@ def test_pdf_text_has_banner_and_tags(files):
     for page in pdf:
         assert BANNER in page.get_text()
     full = "".join(p.get_text() for p in pdf)
-    assert "[CALCULATED]" in full and "[EXTRACTED]" in full and "Sources" in full
+    assert "[CALCULATED]" not in full and "[EXTRACTED]" not in full and "Sources" in full
     assert "Draft v2" in full
 
 

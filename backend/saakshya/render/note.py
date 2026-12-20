@@ -83,11 +83,14 @@ class NoteLine:
     fact_ref: str | None = None  # "field:<id>@<period>" (or "field:<id>") of an EXTRACTED line
     # a line composed from several sources: its field refs, or "cme:<key>" for a CME statement row
     fact_refs: tuple[str, ...] = ()
+    # Table cells for the Bank's IC-note layout. Empty means the line is ordinary prose.
+    cells: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         self.text = clean(self.text)
         self.label = None if self.label is None else clean(self.label)
         self.citations = tuple(clean(c) for c in self.citations)
+        self.cells = tuple(clean(c) for c in self.cells)
 
 
 @dataclass
@@ -208,6 +211,25 @@ PROPOSAL_LABELS = {
     "gmp": "Grey market premium",
 }
 COMPLIANCE_SECTION = "Compliance Status"
+
+# How each section is laid out in the Bank's sample IC note.
+SECTION_LAYOUT = {
+    "Memorandum": "memo",
+    "Executive Summary": "kv",
+    "Issue Details": "kv",
+    "Limits": "table",
+    "Current Exposure Summary": "table",
+    "Proposal": "kv",
+    "Compliance Status": "table",
+    "Regulatory Limits": "table",
+    "Sign-off": "signoff",
+}
+TABLE_HEADERS = {
+    "Limits": ("Limit", "Amount, exposure and application"),
+    "Current Exposure Summary": ("Portfolio", "Amount"),
+    "Compliance Status": ("Policy test", "Result"),
+    "Regulatory Limits": ("Regulatory limit", "Result"),
+}
 
 
 class _Filler:
@@ -559,6 +581,11 @@ def build_note(
                 lines.extend(special_lines(rest, fl, analysis, ctx, case_name))
         for ln in lines:
             ln.refs = fl.refs_of(ln.citations)
+            layout = SECTION_LAYOUT.get(sec.name)
+            if not ln.cells and layout in {"memo", "kv", "table"} and ln.label:
+                ln.cells = (ln.label, ln.text)
+            elif not ln.cells and layout == "signoff":
+                ln.cells = (ln.text, "")
         sections.append(NoteSectionModel(sec.name, lines, res.status if res is not None else None))
     run = analysis.run
     when = run.as_of if run.as_of.tzinfo else run.as_of.replace(tzinfo=UTC)
@@ -585,6 +612,7 @@ def note_to_dict(note: Note) -> dict:
         "sections": [
             {
                 "name": sec.name,
+                "layout": SECTION_LAYOUT.get(sec.name, "prose"),
                 "narrative_status": sec.narrative_status,
                 "sources": section_sources(sec),
                 "lines": [
@@ -594,6 +622,7 @@ def note_to_dict(note: Note) -> dict:
                         "refs": [None if r is None else list(r) for r in ln.refs],
                         "fact_ref": ln.fact_ref,
                         "fact_refs": list(ln.fact_refs),
+                        "cells": list(ln.cells),
                         "exception": ln.exception, "grey": ln.grey,
                     }
                     for ln in sec.lines
@@ -683,20 +712,32 @@ def write_docx(note: Note, path: Path | str) -> None:
     pr.font.size = Pt(8)
     page_field(fp)
 
-    doc.add_heading(f"IC Note \u2013 {note.case_name}", level=0)
+    doc.add_heading(note.case_name, level=0)
     for sec in note.sections:
         doc.add_heading(sec.name, level=1)
         sources = section_sources(sec)
         index = {c: i + 1 for i, c in enumerate(sources)}
-        for ln in sec.lines:
+        layout = SECTION_LAYOUT.get(sec.name, "prose")
+        table_lines = [ln for ln in sec.lines if ln.cells and ln.tag != "AI_NARRATIVE"]
+        prose_lines = [ln for ln in sec.lines if ln not in table_lines] if layout != "prose" else sec.lines
+        if layout != "prose" and table_lines:
+            headers = TABLE_HEADERS.get(sec.name, ("Particulars", "Details"))
+            if layout == "signoff":
+                headers = ("Role", "Name and signature")
+            table = doc.add_table(rows=1, cols=len(headers))
+            table.style = "Table Grid"
+            for i, head in enumerate(headers):
+                table.rows[0].cells[i].text = head
+            for ln in table_lines:
+                row = table.add_row().cells
+                cells = ln.cells if len(ln.cells) == len(headers) else (ln.label or "", ln.text)
+                for i, value in enumerate(cells[: len(headers)]):
+                    row[i].text = _ic_text(ln) if ln.tag == "IC" and i == len(headers) - 1 else value
+        for ln in prose_lines:
             par = doc.add_paragraph()
             par.paragraph_format.space_after = Pt(3)
             if ln.exception:
                 shade(par, EXCEPTION_FILL)
-            tag = par.add_run(TAG_NAMES[ln.tag] + " ")
-            tag.bold = True
-            tag.font.size = Pt(8)
-            tag.font.color.rgb = rgb(NOT_APPLICABLE_COLOUR if ln.grey else _colour(ln.tag))
             if ln.label:
                 lab = par.add_run(ln.label + ": ")
                 lab.bold = True
@@ -786,14 +827,32 @@ def write_pdf(note: Note, path: Path | str, *, font_path: str | None = None) -> 
     small = ParagraphStyle("small", parent=body, fontSize=8, leading=10, spaceAfter=0)
     smallb = ParagraphStyle("smallb", parent=small, fontName=bold, spaceBefore=3)
 
-    story = [Paragraph(esc(f"IC Note \u2013 {note.case_name}"), title)]
+    from reportlab.platypus import Table, TableStyle
+
+    story = [Paragraph(esc(note.case_name), title)]
     for sec in note.sections:
         story.append(Paragraph(esc(sec.name), h1))
         sources = section_sources(sec)
         index = {c: i + 1 for i, c in enumerate(sources)}
-        for ln in sec.lines:
-            colour = NOT_APPLICABLE_COLOUR if ln.grey else _colour(ln.tag)
-            parts = [f'<font color="#{colour}" size="7.5"><b>{esc(TAG_NAMES[ln.tag])}</b></font> ']
+        layout = SECTION_LAYOUT.get(sec.name, "prose")
+        table_lines = [ln for ln in sec.lines if ln.cells and ln.tag != "AI_NARRATIVE"]
+        if layout != "prose" and table_lines:
+            headers = TABLE_HEADERS.get(sec.name, ("Particulars", "Details"))
+            if layout == "signoff":
+                headers = ("Role", "Name and signature")
+            data = [[Paragraph(esc(h), smallb) for h in headers]]
+            for ln in table_lines:
+                cells = ln.cells if len(ln.cells) == len(headers) else (ln.label or "", ln.text)
+                data.append([Paragraph(esc(c), body) for c in cells[: len(headers)]])
+            grid = Table(data, colWidths=[55 * mm, 120 * mm])
+            grid.setStyle(TableStyle([
+                ("GRID", (0, 0), (-1, -1), 0.3, "#BFBFBF"),
+                ("BACKGROUND", (0, 0), (-1, 0), "#F2F2F2"),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ]))
+            story.append(grid)
+        for ln in sec.lines if layout == "prose" else [ln for ln in sec.lines if ln not in table_lines]:
+            parts = []
             if ln.label:
                 parts.append(f"<b>{esc(ln.label)}:</b> ")
             parts.append(esc(_ic_text(ln) if ln.tag == "IC" else ln.text))

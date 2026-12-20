@@ -2,7 +2,7 @@ import json
 import mimetypes
 import re
 import tempfile
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -29,6 +29,7 @@ from saakshya.auth import CurrentUser, require
 from saakshya.db import iso_utc
 from saakshya.domain import Confidentiality, DocType, ParseStatus
 from saakshya.ingest.fetch import FetchError, fetch_pdf, load_allowlist
+from saakshya.ingest.links import ingest_url
 from saakshya.ingest.registry import DocumentMeta, register_document
 from saakshya.models import Case, Document, Page, SectionSpan
 from saakshya.pipeline.ingest_job import run_ingest_job
@@ -84,7 +85,17 @@ def upload_document(
     if case is None:
         raise HTTPException(404, "Case not found")
     try:
-        parsed = DocumentMeta.model_validate(json.loads(meta))
+        raw_meta = json.loads(meta)
+        if (
+            isinstance(raw_meta, dict)
+            and raw_meta.get("doc_type") == DocType.market_snapshot.value
+            and _safe_suffix(file.filename or "") in (".docx", ".html", ".htm", ".json")
+        ):
+            # A saved web page or a Word link file has no URL of its own: record the file it came
+            # from and when it was uploaded, so the snapshot still carries its provenance.
+            raw_meta.setdefault("source_url", f"file:{Path(file.filename or 'upload').name}")
+            raw_meta.setdefault("retrieved_at", datetime.now(UTC).isoformat())
+        parsed = DocumentMeta.model_validate(raw_meta)
     except (json.JSONDecodeError, ValidationError) as exc:
         raise HTTPException(422, f"Invalid meta: {exc}") from None
     settings: Settings = request.app.state.settings
@@ -153,6 +164,19 @@ def fetch_document(
         kwargs["resolver"] = request.app.state.fetch_resolver
     if getattr(request.app.state, "fetch_transport", None) is not None:
         kwargs["transport"] = request.app.state.fetch_transport
+    if snapshot:
+        # A market page: HTML, the JSON feed behind an NSE page, or a PDF; saved as it was served.
+        try:
+            doc = ingest_url(session, settings, case, body.url, actor=user.username,
+                             source_owner=body.source_owner.strip(), **kwargs)  # fmt: skip
+        except FetchError as exc:
+            session.rollback()
+            raise HTTPException(422, str(exc)) from None
+        doc.version_label, doc.doc_date = body.version_label, body.doc_date
+        session.commit()
+        if doc.duplicate_of is None:
+            background.add_task(_run_job, request, doc.id)
+        return document_out(doc)
     with tempfile.TemporaryDirectory() as tmp:
         try:
             got = fetch_pdf(body.url, Path(tmp), allowlist=load_allowlist(settings.config_dir), **kwargs)

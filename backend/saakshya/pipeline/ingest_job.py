@@ -13,6 +13,7 @@ from saakshya.parse.ocr import ocr_image
 from saakshya.parse.ocr_rapid import rapid_ocr_image
 from saakshya.parse.pdf import parse_document
 from saakshya.parse.sections import build_section_map
+from saakshya.parse.web import WEB_SUFFIXES, parse_web_document
 from saakshya.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -83,7 +84,18 @@ def _run(session: Session, settings: Settings, document_id: int) -> None:
         entity_id=str(doc.id),
         after={"status": "parsing"},
     )
-    if Path(doc.storage_path).suffix.lower() != ".pdf":
+    suffix = Path(doc.storage_path).suffix.lower()
+    if suffix in WEB_SUFFIXES:
+        session.commit()
+        parse_web_document(session, settings, doc)
+        if suffix == ".docx" and doc.parse_status == ParseStatus.parsed:
+            from saakshya.ingest.links import ingest_link_file
+
+            for child in ingest_link_file(session, settings, doc):
+                if child.duplicate_of is None:
+                    _run(session, settings, child.id)
+        return
+    if suffix != ".pdf":
         doc.parse_status = ParseStatus.parsed
         doc.page_count = None
         append_event(
