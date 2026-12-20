@@ -1,0 +1,39 @@
+# One-command demo: `docker compose up --build`, then open http://localhost:8080.
+# The seeded demo cases replay recorded model answers: no LLM, no API key. Data is synthetic or public.
+# Only the New IPO page needs a live model (Ollama on the host, or a Gemini key).
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    environment:
+      SAAKSHYA_LLM_PROVIDER: replay
+      SAAKSHYA_RENDER_PROVIDER: replay
+      # Blank = the entrypoint generates a random secret once and keeps it in the volume.
+      SAAKSHYA_JWT_SECRET: ${SAAKSHYA_JWT_SECRET:-}
+      # The New IPO page runs a live model: Ollama on the host machine (or set a Gemini key).
+      SAAKSHYA_OLLAMA_HOST: ${SAAKSHYA_OLLAMA_HOST:-http://host.docker.internal:11434}
+      SAAKSHYA_GEMINI_API_KEY: ${SAAKSHYA_GEMINI_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - saakshya-storage:/app/storage
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  saakshya-storage:

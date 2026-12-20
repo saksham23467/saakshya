@@ -1,0 +1,176 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    /* Treasury portal palette: institutional purple, a sparing orange for actions, neutral
+       canvas. The token names are kept from the first design so every page restyles at once:
+       ink = body text, mist = canvas, saffron = action accent, tint = selection, jade/
+       vermilion = pass/fail, sage = muted text on the brand bar, slate = secondary text. */
+    --color-brand: #4A1D66;
+    --color-brand-hover: #3A1552;
+    --color-brand-tint: #F5EFF9;
+    --color-ink: #1A202C;
+    --color-ink-soft: #2D3748;
+    --color-mist: #F5F6F8;
+    --color-saffron: #F36F21;
+    --color-saffron-hover: #D95B12;
+    --color-tint: #F5EFF9;
+    --color-jade: #1E7E4E;
+    --color-amber: #B45309;
+    --color-vermilion: #B91C1C;
+    --color-sage: #D6C6E3;
+    --color-slate: #5A6577;
+    --color-hairline: #E2E6EC;
+    /* Provenance (backend render/style.py) */
+    --color-extracted: #2F5EA8;
+    --color-calculated: #1E7E4E;
+    --color-narrative: #6A3FA0;
+    --color-exception-fill: #FEF3E2;
+    --color-exception-text: #B45309;
+    /* a hairline border drawn as a ring, and no lift: flat institutional cards */
+    --shadow-card: 0 0 0 1px #E2E6EC, 0 1px 2px rgba(16, 24, 40, 0.04);
+    --font-heading: 'Geist Variable', 'Inter', system-ui, sans-serif;
+    --font-sans: 'Geist Variable', 'Inter', system-ui, sans-serif;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+    --background: #F5F6F8;
+    --foreground: #1A202C;
+    --card: #FFFFFF;
+    --card-foreground: #1A202C;
+    --popover: #FFFFFF;
+    --popover-foreground: #1A202C;
+    --primary: #4A1D66;
+    --primary-foreground: #FFFFFF;
+    --secondary: #F5EFF9;
+    --secondary-foreground: #4A1D66;
+    --muted: #F5F6F8;
+    --muted-foreground: #5A6577;
+    --accent: #F5EFF9;
+    --accent-foreground: #4A1D66;
+    --destructive: #B91C1C;
+    --border: #E2E6EC;
+    --input: #CDD3DC;
+    --ring: #4A1D66;
+    --chart-1: #1E7E4E;
+    --chart-2: #F36F21;
+    --chart-3: #2F5EA8;
+    --chart-4: #4A1D66;
+    --chart-5: #B91C1C;
+    --radius: 0.375rem;
+    --sidebar: #FFFFFF;
+    --sidebar-foreground: #1A202C;
+    --sidebar-primary: #4A1D66;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #F5EFF9;
+    --sidebar-accent-foreground: #4A1D66;
+    --sidebar-border: #E2E6EC;
+    --sidebar-ring: #4A1D66;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    font-feature-settings: "tnum" 1, "cv11" 1;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-size: 14px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  h1, h2, h3, h4, .font-heading {
+    font-weight: 600;
+    letter-spacing: -0.012em;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+}
+
+/* Figures line up in columns. */
+.figure { font-variant-numeric: tabular-nums lining-nums; }
+/* Amounts and percentages in a table column: aligned on the right, digits of equal width. */
+.num { font-variant-numeric: tabular-nums lining-nums; text-align: right; white-space: nowrap; }
+
+/* The page the reader lands on after following a citation: one brief outline. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-pulse="true"] { animation: evidence-pulse 900ms ease-out 1; }
+}
+@keyframes evidence-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(74, 29, 102, 0.35); }
+  100% { box-shadow: 0 0 0 8px rgba(74, 29, 102, 0); }
+}
+
+/* The evidence highlight: a flat marker over the cited words. */
+.evidence-mark {
+  position: absolute;
+  background: rgba(243, 111, 33, 0.22);
+  box-shadow: inset 0 -2px 0 #F36F21;
+  border-radius: 1px;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+/* The same marker, for text set inline (the sign-in page's sample). */
+.evidence-inline {
+  background: #FDE3D2;
+  color: #1A202C;
+  box-shadow: inset 0 -2px 0 #F36F21;
+}
+
+/* IC note figures: underlined in the colour of where they came from. */
+.prov-extracted, .prov-calculated {
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.prov-extracted { text-decoration-color: rgba(47, 94, 168, 0.6); }
+.prov-calculated { text-decoration-color: rgba(30, 126, 78, 0.6); }

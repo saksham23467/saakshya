@@ -1,154 +1,334 @@
-# Saakshya (साक्ष्य)
+# Saakshya (साक्ष्य, "evidence")
 
-AI reads, code checks, people decide.
+**Every number in the IC note carries its evidence.**
 
-A working prototype for the AU Small Finance Bank hackathon **AUreka**, Use Case 2: an IPO investment note and the Excel working that sits behind it. An analyst today reads a 500-page prospectus, the anchor list and a scanned investment policy, then types an Excel working and an IC note. The mentor brief puts that at **4–5 hours**. The target, including review, is **15–30 minutes**.
+Saakshya is our entry for AU Bank's hackathon, Use Case 2: *AI-Powered IPO Note and
+Investment Working Automation*. It reads an IPO prospectus (the Red Herring Prospectus, or
+RHP, about 550 pages) and drafts the two documents a bank's debt capital markets (DCM) desk
+prepares by hand before investing in an IPO:
 
-This repository runs that path on two public filings with **no API key**. Arithmetic is Decimal, never a model. A reviewer chooses when two sources disagree. The system does not recommend an investment.
+- an **IPO Working**: an Excel workbook with live formulas;
+- an **Investment Committee (IC) Note**: Word and PDF, in the bank's 17-section layout.
+
+It also writes an **Exception Report** and a hash-chained **Audit Trail**. A reviewer workspace
+lets people check each number against its highlighted source line, correct it with a reason,
+regenerate, compare versions and approve under maker-checker.
+
+The language model only **reads** (returns a value with a verbatim quote and a page) and
+**writes** (drafts prose with placeholders). Every number is computed by deterministic code,
+and every fact cites a page that the code has checked. The engine reports policy compliance; it
+never recommends investing or not. *Decision support, never decision making.*
+
+The reference case is **Tonbo Imaging India Ltd** (mainboard). A second case, **Govindah
+Nutrition Ltd** (BSE SME), shows that it is not hardcoded to Tonbo.
+
+## Why it is built this way
+
+The judging rubric (problem statement, §6) weights:
+
+| Area | Weight | Target | How Saakshya answers it |
+|---|---|---|---|
+| Extraction accuracy | 20% | ≥ 95% of mandatory fields | Two extractors (rules + LLM), five verification gates ([ADR 0002](docs/adr/0002-five-gates-confidence.md)) |
+| Numerical accuracy | 20% | 100% | Decimal engine, live Excel formulas, independent recalculation ([ADR 0001](docs/adr/0001-deterministic-numbers-llm-reads-and-writes.md)) |
+| Source traceability | 15% | 100% of material facts | Every fact cites (document, page, quote); click-to-source highlight |
+| Policy compliance | 15% | all limits tested, breaches and uncertainty flagged | Policy as YAML with clause refs; any uncertainty gives MANUAL_REVIEW and a BLOCKED conclusion |
+| Output completeness | 10% | ≥ 90% of note sections | 17-section note in the bank's layout; unsupported prose falls back visibly ([ADR 0006](docs/adr/0006-placeholders-only-narrative.md)) |
+| Productivity | 10% | ≥ 60% less drafting time | Full first draft from the pipeline; timed in the scorecard |
+| Usability and auditability | 10% | correct, approve, regenerate, version history | Append-only overrides, versioned outputs, diff, maker-checker, hash-chained audit ([ADR 0005](docs/adr/0005-append-only-audit-hash-chain.md)) |
+
+55% of the weight is accuracy and traceability. So the design bets on proof rather than
+fluency: a value that cannot be shown on its page is not used.
+
+## Quickstart (about 5 minutes, Docker)
+
+Needs Docker Desktop (or Docker Engine with Compose). No API key, no GPU, no internet at run
+time: the demo replays recorded model answers ([ADR 0004](docs/adr/0004-record-replay-fixtures.md)).
+
+```
+docker compose up --build
+```
+
+Then open **http://localhost:8080**.
+
+- The first start builds the images and seeds both cases: register, parse, OCR, extract
+  (replay), analyse, render, score. With warm image caches the API was healthy after about
+  **209 s**; an uncached build adds about 2 minutes. The API image is about 2.7 GB (Tesseract,
+  OCR models). Later starts skip seeding.
+- On Windows, `scripts/demo.ps1` does the same, waits until the app answers and prints the
+  logins. `scripts/demo.ps1 -E2E` also runs the Playwright smoke test against it.
+- **JWT secret:** if `SAAKSHYA_JWT_SECRET` is blank (the default), the API container generates a
+  random 64-hex-character secret on first start and keeps it in the `saakshya-storage` volume
+  (`/app/storage/.jwt-secret`). Nothing is committed and there is no dev default. Set
+  `SAAKSHYA_JWT_SECRET` (at least 32 bytes) to choose your own.
+- **Reset** to a clean demo: `docker compose down -v` (the review loop writes overrides, versions
+  and approvals into the volume).
+
+### A new IPO from the browser
+
+The **New IPO** page (Cases → New IPO; analyst, reviewer or approver) takes any prospectus PDF
+and runs the whole pipeline on it with a **live** model: read and OCR, extract and verify,
+analyse at your bid, write the outputs, score. Progress shows stage by stage; it takes about
+30–60 minutes with the local `qwen2.5:7b`. It needs Ollama running on the host with that model
+pulled (Docker reaches it at `host.docker.internal:11434`; set `SAAKSHYA_OLLAMA_HOST` to change
+it), or a Gemini key in `SAAKSHYA_GEMINI_API_KEY` (only the public prospectus is ever sent to
+Gemini). A new case gets the same synthetic bank policy and exposure data as the demo cases,
+and has no answer key, so its accuracy row reads "no answer key". Instead of uploading the
+prospectus you can paste a link to it; the server fetches it under the same guardrails as
+"Add from a link" below (SEBI works; the exchanges usually refuse automated downloads).
+
+### Add a public document from a link
+
+On a case's Documents page, **Add from a link** (analyst and above) takes the link to a public PDF:
+an exchange filing, a price-band ad, a rating rationale, the prospectus, or a web-archive copy of
+a page. The server fetches it, registers it like an upload, and records the link, the address
+actually served, the size, the SHA-256 and the time in the audit chain. Guardrails: https only, the
+host must be on [config/fetch_allowlist.yaml](config/fetch_allowlist.yaml) (SEBI, BSE, NSE, the
+rating agencies, web.archive.org; the bank can add more), every address the host resolves to must
+be public, at most 3 redirects (each re-checked), 30 s, 100 MB, and the body must be a PDF.
+A primary document needs its publication date, which decides admissibility; a market snapshot is
+stamped with its fetch time instead.
+
+### Demo logins
+
+Synthetic, fictional users for the **local demo only** (`config/users.yaml` stores only scrypt
+hashes). The password is `<first name>-demo-pass`.
+
+| Username | Password | Role | Can |
+|---|---|---|---|
+| `asha.analyst` | `asha-demo-pass` | analyst | read, run, comment, submit |
+| `vikram.reviewer` | `vikram-demo-pass` | reviewer | + verify, correct, resolve conflicts, dismiss exceptions |
+| `meera.approver` | `meera-demo-pass` | approver | + approve or return a version (not one she helped make) |
+| `kabir.approver` | `kabir-demo-pass` | approver | same as meera; the second person for maker-checker |
+| `nina.viewer` | `nina-demo-pass` | viewer | read only; DCM-only values show "Masked – DCM-only" |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  subgraph in [Inputs]
-    RHP[RHP / DRHP / prospectus]
-    POL[Synthetic policy, text and scan]
-    BOOK[Synthetic holdings]
-    SNAP[Static market snapshot]
-  end
-  subgraph pipe [Pipeline]
-    REG[Register and hash]
-    PARSE[Parse pages, OCR the scan]
-    EXT[Two extractors, each with a page quote]
-    GATE[Five gates]
-    REC[Reconcile, no auto-pick]
-    CALC[Decimal engine and YAML rules]
-    DRAFT[Excel, IC note, exceptions, audit]
-  end
-  RHP --> REG
-  POL --> REG
-  REG --> PARSE --> EXT --> GATE --> REC --> CALC --> DRAFT
-  BOOK --> CALC
-  SNAP --> CALC
-  DRAFT --> OUT[Working, note, exceptions, audit]
-  DRAFT --> UI[Reviewer UI]
+    subgraph Inputs
+        RHP["RHP and exchange filings (public)"]
+        INT["Policy extract and CME summary (internal, synthetic)"]
+    end
+    subgraph Pipeline["Pipeline (FastAPI backend, SQLite)"]
+        S1["1 Ingest and register: SHA-256, tier"] --> S2["2 Parse and OCR: two engines"]
+        S2 --> S3["3 Section map and page index (BM25)"]
+        S3 --> S4["4 Extract: rules + LLM, quote and page"]
+        S4 --> S5["5 Verify: five gates, usable / review / exception"]
+        S5 --> S6["6 Resolve facts: source hierarchy, conflicts, admissibility"]
+        S6 --> OV["Apply reviewer overrides (pure step)"]
+        OV --> S7["7 Calculate: Decimal DSL metrics"]
+        S7 --> S8["8 Policy tests: PASS / FAIL / CONDITIONAL / MANUAL_REVIEW"]
+        S8 --> S9["9 Narrate: placeholders + critic"]
+        S9 --> S10["10 Render v N: Working, IC Note, exceptions, audit"]
+    end
+    RHP --> S1
+    INT --> S1
+    LLM["LLM provider: replay / Ollama / Gemini, residency guard"] -.-> S4
+    LLM -.-> S9
+    subgraph Review["Review loop (React workspace)"]
+        R1["Check fact against highlighted page"] --> R2["Correct / verify / dismiss, with reason"]
+        R2 --> R3["Regenerate: new analysis and version"]
+        R3 --> R4["Diff versions"]
+        R4 --> R5["Submit, then approve by a non-maker"]
+    end
+    S10 --> R1
+    R2 -.->|"append-only override"| OV
+    R5 --> AUD["Hash-chained audit log"]
+    S10 --> SC["Eval: rubric scorecard"]
 ```
 
-Source order, when two documents name the same fact: RHP, then exchange or issuer filings, then the anchor filing, then the policy, then an approved snapshot. A previous note is a format, never evidence. Gross at the cap and net of the employee discount are different measures, so the hierarchy does not choose one.
+Every arrow that changes state writes an audit event. Longer diagram, data model and data-flow
+notes: [docs/architecture.md](docs/architecture.md).
 
-## What is real, and what is synthetic
+## Demo script
 
-| Piece | Status |
-| --- | --- |
-| Tonbo Imaging RHP and prospectus | Public filings stored in the repo |
-| Mundada Polychem DRHP | Public NSE Emerge filing stored in the repo. The app never calls nseindia.com |
-| Anchor facts | Static transcription of the public basis of allotment. No fund names. Not a live pull |
-| Market data | `StaticSnapshotProvider`. A licensed feed would replace this class. No exchange API |
-| Investment policy | Synthetic 13-page PDF, plus an image-only scan read by Tesseract. Not AU's policy |
-| Holdings and limits | Synthetic. Watermarked |
-| Second reader in offline mode | Deterministic patterns, not a model. Quotes still have to sit on the page |
-| Azure OpenAI adapter | Copilot-compatible. Reads env vars only. Creates nothing in Azure |
-| Local adapter | Any OpenAI-compatible endpoint, including Ollama |
-| Maker and checker in the demo pack | `scripted_demo` actors, labelled as such. Not a human committee |
+[docs/demo-script.md](docs/demo-script.md): nine beats in about 7 minutes, each with the click
+path, what appears on screen and a screenshot from [docs/demo-screens/](docs/demo-screens/).
 
-## Offline demo
+## Results (honest)
 
-Requirements: Python 3.11+, `tesseract`, `pdftoppm` (poppler).
+From `saakshya eval all` on both cases (provider `replay`, the recorded `qwen2.5:7b` run), and
+from [docs/bakeoff.md](docs/bakeoff.md).
 
-```bash
-bash scripts/offline_demo.sh
+Both answer keys were hand-verified by the user on 2026-12-18 (four later Tonbo fields on
+2026-12-19), so extraction accuracy is scored against the 95% target and shows FAIL: recall
+is the honest weak side. The rewritten policy rules (v4.0) are unsigned until a person signs
+them again, so conclusions are marked provisional.
+
+| Rubric | Item | Tonbo (mainboard) | Govindah (SME) |
+|---|---|---|---|
+| Extraction accuracy | Accuracy vs the verified answer key | scored on 152 Tonbo entries, FAIL if below 95% | 37.3% (22/59), FAIL |
+| Extraction accuracy | Usable values that are wrong | **0** (99/99 usable correct) | **0** (4/4) |
+| Numerical accuracy | Working formulas recomputed independently | 144, 0 mismatches; masked 122, 0 | 32, 0 mismatches; masked 32, 0 |
+| Numerical accuracy | Metrics agree with the prospectus's own figure | 100% (10/10) | nothing to cross-check, INFO |
+| Traceability | Cited quotes found on their page | 100% (114/114) | 100% (42/42) |
+| Traceability | IC note lines trace to a page holding the quote | 100% (47/47) | 100% (23/23) |
+| Policy compliance | Rules evaluated; every flag has an exception | 10/10; 2/2 | 10/10; 9/9 |
+| Completeness | IC note sections populated (Recommendation excluded) | 100% (9/9) | 88.9% (8/9), FAIL: every Risks line rests on a value under review |
+| Productivity | Time saved vs a 16 h manual first draft (assumed baseline) | 99.98% (replay run) | 99.98% (replay run) |
+| Data governance | Confidential data never reaches a non-local model | 3/3 checks | 3/3 checks |
+| Auditability | Audit chain verifies; no maker approved their own version | pass; pass | pass; pass |
+| Demo reliability | Two replay runs give identical content | identical | identical |
+| **Scorecard** | | **12 pass, 0 info, 1 fail** | **10 pass, 1 info, 2 fail** |
+
+How to read it:
+
+- **Recall is the weak side; wrong-but-trusted values are zero.** On Tonbo, rules alone get 111
+  of 148 with no wrong value; adding the local model gets 116–118 depending on the run. Every
+  wrong value lands in *review*, where a person sees it. On the SME case recall is low (22/59).
+  Its restated tables use a bare-date stub column that breaks row parsing; the fix touches the
+  column model shared with gate 3 and was parked to protect Tonbo's zero usable-wrong.
+- **Productivity is measured on a replay run** (Tonbo pipeline about 11 s), so 99.98% flatters
+  it. A live run with the local 7B model takes about 28 minutes to extract Tonbo and about 25
+  more to draft the narrative; against the assumed 16-hour manual baseline that is still about
+  94% saved. The baseline (two analyst-days) is an assumption in `config/eval.yaml`; substitute
+  your own.
+- **Tonbo's default proposal is the full book: ₹595 crore at 25x expected QIB oversubscription.**
+  Limits are percentages of the bank's net worth or capital. Industry concentration (₹50 crore)
+  and the 1% holding cap are tested on the expected allotment (₹23.80 crore), as in the bank's
+  working. At 25x those tests pass; the Mainboard aggregate limit is near the limit with ₹29
+  crore headroom in the synthetic twin. Changing oversubscription to 10x in the what-if makes
+  both the ₹50 crore cap and the 1% holding fail. The twin CME statement disagrees with itself
+  (direct exposure above overall) and is reported as a conflict. The rating rationale is in
+  the pack. Rules are unsigned, so the conclusion is provisional. Govindah is also BLOCKED.
+- **A live New IPO run, measured (2026-12-17).** The Govindah prospectus (432 pages) uploaded
+  through the New IPO page as `govindah-live`, with `qwen2.5:7b` on a laptop: register 0 s, read
+  and OCR 1 min 51 s, extract and verify 50 min 55 s, analyse 11 s, write the outputs 6 min 36 s,
+  score 10 s, about **60 minutes** in all. Extraction left 4 values usable, 30 for review and 147
+  missing (of 181 field-periods), close to the recorded Govindah run. The case has no answer
+  key, so its accuracy rows read "no answer key"; its audit chain verifies (35 events) and
+  output v1 exists. Screens 15–19 in [docs/demo-screens/](docs/demo-screens/).
+- The Docker stack builds its scorecard with `--no-determinism` to start faster, so its dashboard
+  lacks the last row; the rest matches.
+
+Model bake-off (Tonbo, verified gold): rules only 111/148; rules + `qwen2.5:7b` 116–118/148
+(live run 1,707 s). Gemini: **not run**, no API key configured. Details in
+[docs/bakeoff.md](docs/bakeoff.md).
+
+## Running without Docker (Windows, development)
+
+Prerequisites: Python 3.13, `uv` (used as `python -m uv`), Node 22, Tesseract 5 with `eng`, `osd`
+and `hin` language data (set `SAAKSHYA_TESSDATA_DIR` to a folder holding them if your Tesseract
+install lacks `hin`).
+
+```
+cd backend
+python -m uv sync
+python -m uv run saakshya users sync
+python -m uv run saakshya seed tonbo --allow-missing
+python -m uv run saakshya extract tonbo --provider replay
+python -m uv run saakshya analyse tonbo                 # case default: ₹595 crore, 25x
+python -m uv run saakshya whatif tonbo --bid 595 --oversubscription 10   # audited, nothing saved
+python -m uv run saakshya render tonbo --provider replay
+python -m uv run saakshya eval all                        # writes storage/eval/scorecard.{json,md}
+python -m uv run saakshya verify-audit --case tonbo
 ```
 
-That creates a virtualenv, installs `requirements.txt`, writes the four outputs for Tonbo and the same template for Mundada, scores the gold set, and runs the tests.
+Repeat seed/extract/analyse/render for `govindah` (the case default bid). Tonbo needs
+`--allow-missing` only if an optional file is absent.
 
-Outputs for Tonbo, the DCM pack:
+Serve the API and the web app:
 
-- `outputs/tonbo/IPO_Working.xlsx`
-- `outputs/tonbo/IC_Note.docx` and `IC_Note.pdf`
-- `outputs/tonbo/Exception_Report.pdf` and `Exception_Report.json`
-- `outputs/tonbo/Audit_Trail.json` and `Audit_Trail.csv`
+```
+cd backend
+$env:SAAKSHYA_DEV = "1"            # or set SAAKSHYA_JWT_SECRET to a secret of at least 32 bytes
+python -m uv run saakshya serve    # http://localhost:8000, OpenAPI at /docs
 
-`outputs/tonbo/draft/` is the same IPO before anyone resolves the offer-size conflict. `outputs/tonbo/public/` and `outputs/tonbo/checker/` mask the restricted book.
-
-Reviewer UI, after the demo:
-
-```bash
-.venv/bin/python -m saakshya serve
+cd frontend
+npm install
+npm run dev                        # http://localhost:5173, proxies /api to :8000
 ```
 
-Open `http://127.0.0.1:8765`. The role switch hides restricted fields. It is a demonstration of masking, not bank authentication. A change to a draft is recorded as the signed-in viewer. The person who submitted a draft cannot approve it. The reviewed pack shown after `saakshya demo` stays as that offline run recorded it. On this computer, with no publish identity configured, the viewer is a simulated local name.
+`saakshya serve` refuses to start without either `SAAKSHYA_DEV=1` (which allows a built-in
+development secret) or a `SAAKSHYA_JWT_SECRET` of at least 32 bytes.
 
-The first run parses the PDFs and OCRs the policy scan, and that time is included in the machine-time figure when the cache is empty. Later runs reuse `data/cache/` (gitignored).
+Tests and checks:
 
-## LLM configuration
-
-Default is offline. Copy `.env.example` only if you point at a model you already have.
-
-| Variable | Purpose |
-| --- | --- |
-| `SAAKSHYA_LLM` | `mock` (default), `azure`, or `local` |
-| `AZURE_OPENAI_ENDPOINT` | Existing Azure OpenAI endpoint. Nothing is created |
-| `AZURE_OPENAI_API_KEY` | Key. Never logged |
-| `AZURE_OPENAI_DEPLOYMENT` | Deployment name |
-| `AZURE_OPENAI_API_VERSION` | Default `2024-10-21` |
-| `LOCAL_LLM_BASE_URL` | Default `http://127.0.0.1:11434/v1` |
-| `LOCAL_LLM_MODEL` | Model name on that server |
-| `LOCAL_LLM_API_KEY` | Optional |
-
-A remote model may only return a field whose quote is found on the public page it names. Internal and restricted text is not sent to Azure. In `mock` and `local` mode a local process may read it. The offline demo does not call a model at all: the second reader is the deterministic extractor, and the five gates still apply.
-
-## Rules and the what-if
-
-Thresholds live in `data/rules/rulebook.yaml`. Missing, stale, or unverified input is manual or a fail, never a pass. The same template covers mainboard and SME. The SME market-cap floor is Rs 100 crore; the mainboard floor is Rs 2,000 crore.
-
-On Tonbo, at a post-issue market cap of Rs 4,009.75 crore:
-
-- Rs 10 crore is a 0.25% holding and passes the 1% test.
-- Rs 15 crore is 0.37% and passes holding. On the synthetic book it fails the Rs 50 crore industry limit.
-- Rs 42 crore is 1.05% and fails holding. It also fails the sample issuer limit.
-
-The booked run has **no bid**, so those tests stay manual. The scenarios are not the decision. Stop-loss is set at Rs 665, which is 5% below Rs 700, and is conditional rather than a pass. The RBI row is an illustrative percent of net worth, not a substitute for the current Master Direction.
-
-The offer-size conflict is the prospectus net of Rs 852.09 crore against the gross at the cap of Rs 852.18 crore. The gap is 14,000 employee shares times a Rs 65 discount. Nothing is auto-picked.
-
-## Gold set
-
-`data/gold/tonbo_gold.yaml` is a hand check of the Tonbo filing. `python -m saakshya eval` reports:
-
-- extraction accuracy: share of gold fields whose accepted value matches
-- numerical accuracy: the same, restricted to numeric fields, compared as `Decimal`
-- citation accuracy: share of shipped quotes that are found on the PDF page the run cites
-
-On a cold cache (the first run a fresh clone makes), Tonbo measured **35.07 seconds** of machine time. All **52** catalogue fields passed the five gates. The gold set is **51** fields, **39** of them numeric:
-
-| Metric | Result |
-| --- | --- |
-| Extraction accuracy | 100% (51/51) |
-| Numerical accuracy | 100% (39/39), compared as `Decimal` |
-| Citation accuracy | 100% (104/104 quotes found on the cited page) |
-| IC note completeness | 10/10 sections |
-| Machine time | 35.07 seconds, including PDF parse and policy OCR |
-| Assumed review | 30 minutes, not a timed human study |
-| Assumed total vs 4.5 hour midpoint | 30.6 minutes, about an 89% reduction |
-
-A later run with `data/cache/` warm is shorter. The 30 minute review is an assumption for someone who already has this pack. Together with the measured machine time it sits at the top of the 15–30 minute target plus those 35 seconds. It is not a stopwatch study of an analyst. Completeness counts a section as filled when every line has text. N/A is written out; a section is not left blank.
-
-## Tests
-
-```bash
-.venv/bin/python -m pytest -q
+```
+scripts/ci.ps1                     # what CI runs: ruff + pytest, then npm ci, lint, test, build
+cd backend;  python -m uv run pytest -q     # 1358 passed, 1 skipped; SAAKSHYA_STORAGE_DIR unset
+cd frontend; npm test -- --run              # 114 tests
+cd frontend; $env:E2E_BASE_URL = "http://localhost:8080"; npm run e2e   # Playwright smoke; writes to that stack
 ```
 
-The calculation and policy tests do not need the PDFs. The extract test reads the sample filings and the gold file.
+The Playwright smoke (and `npm run capture`, which also saves screenshots to `CAPTURE_DIR`)
+requires `E2E_BASE_URL` and changes the stack it runs against; point it at a fresh, disposable
+one. GitHub Actions runs the same steps as `scripts/ci.ps1` (`.github/workflows/ci.yml`).
 
-## Layout
+## Repository map
 
-```text
-saakshya/     engine, extractors, pipeline, draft, review
-data/filings  public PDFs and the synthetic policy
-data/rules    YAML rulebook
-data/gold     hand-checked Tonbo fields
-web/          FastAPI reviewer UI
-eval/         gold-set score
-outputs/      generated packs, gitignored
-```
+| Path | What is there |
+|---|---|
+| `backend/saakshya/ingest`, `parse`, `index` | Registration and checksums, PDF text and two-engine OCR, section map, BM25 page index |
+| `backend/saakshya/extract` | Rule extractors, table geometry, LLM extractor, gap hunt |
+| `backend/saakshya/verify` | The five gates and scoring |
+| `backend/saakshya/llm` | Provider interface, residency guard, Ollama, Gemini, record/replay |
+| `backend/saakshya/analyse` | Admissibility, fact resolution, conflicts, overrides, metric DSL, policy, exceptions |
+| `backend/saakshya/render` | IPO Working (xlsx + recalc check), IC Note (docx/pdf/json), narrative critic, reports |
+| `backend/saakshya/{auth,access,review,workflow,diff,audit}.py` | JWT login, tiers and masking, overrides and comments, maker-checker, version diff, audit chain |
+| `backend/saakshya/eval` | Extraction scoring and the rubric scorecard |
+| `backend/saakshya/api` | FastAPI routes |
+| `backend/tests` | pytest suite |
+| `frontend/` | React + TypeScript workspace (Vite, Tailwind, TanStack Query, react-pdf); `e2e/` holds Playwright |
+| `config/` | Field catalog, metrics, policy rules, source hierarchy, output map, validators, users, eval targets |
+| `data/cases/tonbo`, `data/cases/govindah` | Public RHPs, synthetic policy and CME files, gold sets, acquisition logs |
+| `data/replay/` | Recorded model answers (public documents only) |
+| `docker/`, `docker-compose.yml`, `scripts/` | Demo stack, local CI and demo scripts |
+| `docs/` | Spec, plans, ADRs, architecture, demo script, bake-off, phase rulings |
+
+## Limitations (read before judging)
+
+- **Small answer keys.** Both keys are hand-verified, but they are small: 152
+  entries for Tonbo, 59 for Govindah. Extraction accuracy is below the 95% target on both
+  (the scorecard says FAIL), while no wrong value has been marked usable on either.
+- **Tonbo evidence pack.** The anchor allocation letter (BSE), NSE's pre- and post-anchor
+  security-parameter sheets, and the Financial Express and Jansatta price-band ads were added
+  on 2026-12-18 (sources and hashes in `data/cases/tonbo/ACQUISITION.md`). The Crisil rating
+  rationale is now in the pack. The ads are image-only scans read by OCR; the pipeline takes
+  the price band from the NSE sheet, not the ads. No cross-document field conflict turned up.
+  The synthetic CME statement disagrees with itself (direct exposure above overall); that is
+  the conflict the demo shows.
+- **Unsigned policy, synthetic content.** The rewritten rules (v4.0) follow the bank's real
+  limits but stay unsigned until a person signs them again, so conclusions are provisional.
+  The policy text is the synthetic twin (below).
+- **Synthetic bank data.** The investment policy extract and the CME (capital market exposure)
+  summary are fictional, watermarked "SYNTHETIC – FOR PROTOTYPE", and name no real bank. The
+  demo users are fictional too.
+- **Thin AI narrative.** The local `qwen2.5:7b` passes the critic on few sections (Tonbo:
+  Executive Summary and Strengths; Govindah: Executive Summary and Valuation). The rest read
+  "AI narrative unavailable – reviewer to draft". Gemini is not configured yet.
+- **The seeded cases use recorded answers.** Docker, CI and the scorecard replay a recorded
+  model run; a prompt change needs a re-record with Ollama (tens of minutes). Only the New IPO
+  page calls a live model, and it needs Ollama (or a Gemini key) on the host.
+- **New IPO runs one at a time, and slowly.** About an hour for a 400–500 page prospectus with
+  the local 7B model; a second run waits with a 409 until the first ends. A new case has no
+  answer key, and its bank-industry mapping is unconfirmed, so the industry-limit rule goes to
+  manual review.
+- **Low SME recall** (22/59 on Govindah), for the parsing reason above.
+- **Viewer masking covers numbers, not free text.** Comments and override reasons are shown to
+  viewers as written; whether they should be masked is a policy decision left to the bank.
+- **No backup video yet.** [docs/demo-screens/](docs/demo-screens/) holds the screenshot sequence.
+- **Fetch by link takes PDFs only, from allowlisted hosts.** An HTML page must be saved as PDF
+  and uploaded. The private-address check runs when the host is resolved; a host that changes
+  its DNS answer before the connection (DNS rebinding) is not fully defended against, so keep
+  the allowlist to well-known public sites.
+- **BSE and NSE turn the fetcher away.** Tried for real on 2026-12-18: SEBI served two December
+  2026 abridged prospectuses (Anjali LabTech, Mehta Hitech) in under 2 s, and both parsed. BSE
+  answered 403 and NSE's archive stalled until the 30 s timeout: their bot protection serves
+  browsers only, and Saakshya does not pose as one. Exchange filings and price-band ads still
+  need download-and-upload, and offer documents print the price band as "[●]", so the band
+  itself must come from the ad.
+- Prototype scope: SQLite, a single node, local JWT users (no SSO), no migrations.
+
+## Design decisions (ADRs)
+
+1. [Every number is deterministic; the LLM only reads and writes](docs/adr/0001-deterministic-numbers-llm-reads-and-writes.md)
+2. [Confidence is the number of verification gates passed](docs/adr/0002-five-gates-confidence.md)
+3. [Data residency is enforced in code and fails closed](docs/adr/0003-residency-fail-closed.md)
+4. [Record once, replay everywhere](docs/adr/0004-record-replay-fixtures.md)
+5. [Append-only state and a hash-chained audit log](docs/adr/0005-append-only-audit-hash-chain.md)
+6. [Narrative uses placeholders only, checked by a deterministic critic](docs/adr/0006-placeholders-only-narrative.md)
+
+Further reading: the design spec [docs/specs/2026-12-09-saakshya-design.md](docs/specs/2026-12-09-saakshya-design.md),
+and the decisions taken during the build, each with its cost if wrong:
+[Phase 3](docs/phase3-rulings.md) and [Phase 4](docs/phase4-rulings.md).

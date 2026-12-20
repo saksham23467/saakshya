@@ -1,0 +1,27 @@
+# Analysis settings for this case. The CME data is fictional (the synthetic twin of the Bank's
+# exposure statement); the confirmations below are fictional stand-ins for the named
+# reviewers' sign-offs, so the prototype can show every test.
+cme_issuer_label: "Tonbo"
+bank_industry: "Defence & Aerospace Electronics"
+industry_mapping_confirmed_by: "Risk Management (synthetic)"
+# The Crisil rationale was supplied by the use-case owner in the hackathon package (item 11).
+rating_licence_cleared: true
+cme_max_age_days: 92
+offer_structure: ofs_only
+# The Bank's own working tests Tonbo's profitability on "Last 2 years" (technology-led).
+tech_led: true
+# The proposal as in the Bank's IC note: the full book at the upper band, 25x QIB demand.
+default_bid: "595"
+expected_oversubscription: "25"
+attestations:
+  IP/EQ/4.5.1:
+    by: "Risk Management (synthetic)"
+    at: 2026-10-16
+    note: "Incorporated December 2003 (over 5 years); not on the RBI defaulters' list; no default or material legal case found in the RHP's outstanding litigation section; not a client, vendor or related party of the Bank."
+# Unofficial grey market premium, entered by a reviewer from the InvestorGain page the use-case
+# owner listed (as quoted in the Bank's note of 17-Oct-2026). Shown only with this source, its
+# time and a non-reliance caveat; it feeds no policy test.
+gmp:
+  value: "495"
+  source: "InvestorGain GMP page (reviewer input)"
+  retrieved_at: 2026-10-17T09:00:00+05:30

@@ -1,7 +1,0 @@
-kind: static_snapshot
-watermark: "SYNTHETIC. Price band in the DRHP is undisclosed, so no market cap is computed."
-live_feed: false
-note_as_of: "2026-12-16T12:00:00+05:30"
-book_retrieved_at: "2026-12-16T09:00:00+05:30"
-used: true
-peers: "Not used. No licensed quote is attached."
