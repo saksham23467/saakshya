@@ -54,11 +54,71 @@ def verify_audit(case: str | None = typer.Option(None, "--case", help="Case slug
                 raise typer.Exit(2)
         report = verify_chain(session, case_id)
     engine.dispose()
+    if report.ok and report.status == "reanchored":
+        covered = ", ".join(str(b.event_id) for b in report.breaks if b.covered_by is not None)
+        anchors = ", ".join(str(r.event_id) for r in report.reanchors if r.valid)
+        typer.echo(
+            f"ok ({report.checked} events); re-anchored at event {anchors}: documented breaks at "
+            f"event(s) {covered}; head {report.head_hash}"
+        )
+        return
     if report.ok:
-        typer.echo(f"ok ({report.checked} events)")
+        typer.echo(f"ok ({report.checked} events); head {report.head_hash}")
         return
     typer.echo(f"audit chain broken at event {report.first_bad_event_id}")
+    for b in report.breaks:
+        if b.covered_by is None:
+            missing = (
+                f"; missing event(s) {b.missing_ids[0]}-{b.missing_ids[-1]}" if b.missing_ids else ""
+            )
+            typer.echo(f"  event {b.event_id} ({b.action}): {b.kind}{missing}")
     raise typer.Exit(1)
+
+
+@app.command("audit-diagnose")
+def audit_diagnose() -> None:
+    """Read-only: list every audit-chain break, its kind and the missing event ids."""
+    import json
+
+    from saakshya.audit import diagnose_chain
+
+    settings = get_settings()
+    engine = make_engine(settings.db_url)
+    with make_session_factory(engine)() as session:
+        typer.echo(json.dumps(diagnose_chain(session), indent=1))
+    engine.dispose()
+
+
+@app.command("audit-reanchor")
+def audit_reanchor(
+    reason: str = typer.Option(..., "--reason", help="Why the chain broke (recorded in the event)"),
+    actor: str = typer.Option("audit-repair", "--actor"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show what would be documented"),
+) -> None:
+    """Append one documented re-anchor event covering every open missing-predecessor break.
+
+    Never changes stored events. Idempotent. Refused if any event's content was altered.
+    Back up the database first.
+    """
+    import json
+
+    from saakshya.audit import ReanchorRefused, reanchor_chain
+
+    if not reason.strip():
+        typer.echo("a written --reason is required", err=True)
+        raise typer.Exit(2)
+    settings = get_settings()
+    engine = make_engine(settings.db_url)
+    init_db(engine)
+    with make_session_factory(engine)() as session:
+        try:
+            out = reanchor_chain(session, actor=actor, reason=reason, dry_run=dry_run)
+        except ReanchorRefused as exc:
+            typer.echo(f"refused: {exc}", err=True)
+            raise typer.Exit(1) from None
+        session.commit()
+    engine.dispose()
+    typer.echo(json.dumps(out, indent=1))
 
 
 @app.command()
@@ -100,7 +160,7 @@ def seed(
         raise typer.Exit(2)
 
 
-PROVIDERS = ("ollama", "gemini", "bedrock", "replay", "none")
+PROVIDERS = ("ollama", "gemini", "bedrock", "openai", "replay", "none")
 _MARK = {"pass": "✓", "fail": "✗", "n/a": "n/a"}
 
 
@@ -120,9 +180,10 @@ def _shown(value: str | None, unit: str | None) -> str:
 def extract(
     slug: str,
     provider: str | None = typer.Option(
-        None, "--provider", help="ollama | gemini | bedrock | replay | none (default: settings)"
+        None, "--provider", help="ollama | gemini | bedrock | openai | replay | none (default: settings)"
     ),
     record: bool = typer.Option(False, "--record", help="Record LLM calls to data/replay"),
+    full_rhp: bool = typer.Option(False, "--full-rhp", help="Scan entire RHP in overlapping chunks + exhaustive pass 2"),
 ) -> None:
     """Extract and verify every catalog field for a case; print values with their gates."""
     import json
@@ -141,6 +202,8 @@ def extract(
         raise typer.Exit(2)
     if record:
         settings = settings.model_copy(update={"replay_mode": "record"})
+    if full_rhp:
+        settings = settings.model_copy(update={"full_rhp_chunk_scan": True, "exhaustive_search": True})
     engine = make_engine(settings.db_url)
     init_db(engine)
     try:
@@ -178,6 +241,12 @@ def extract(
     typer.echo(
         "candidates: " + ", ".join(f"{k} {n}" for k, n in rep.candidates_by_extractor.items())
     )
+    if rep.rhp_provenance is not None:
+        rp = rep.rhp_provenance
+        typer.echo(
+            f"RHP provenance: {rp.rhp_count}/{rp.found_values} ({rp.rhp_share_pct:.1f}%) from RHP; "
+            f"fallback: {rp.fallback_counts}; provisional estimates: {rp.provisional_estimate_count}"
+        )
 
 
 def _open_case(settings, slug: str):
@@ -431,12 +500,15 @@ def eval_extraction(
     include_unverified: bool = typer.Option(
         False, "--include-unverified", help="Also score gold entries nobody has verified yet"
     ),
+    gold_file: str | None = typer.Option(
+        None, "--gold", help="Path to an alternate/expanded ground truth YAML file"
+    ),
 ) -> None:
     """Score a run's field values against the gold set (verified entries only by default)."""
     from saakshya.eval.extraction import score_extraction
 
     settings = get_settings()
-    gt_path = settings.data_dir / "cases" / slug / "ground_truth.yaml"
+    gt_path = Path(gold_file) if gold_file else (settings.data_dir / "cases" / slug / "ground_truth.yaml")
     if not gt_path.is_file():
         typer.echo(f"No ground_truth.yaml at {gt_path}", err=True)
         raise typer.Exit(2)

@@ -1,6 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api'
 import type {
+  TamperTest,
+  Scale,
+  PolicyStatusReport,
+  ReviewOverrideRow,
+  ReviewVersionResult,
   AuditEvent,
   AuditVerify,
   CaseListItem,
@@ -17,6 +22,7 @@ import type {
   MetricResult,
   NewIpoMeta,
   NoteJson,
+  NoteLayout,
   OutputVersion,
   Override,
   OverrideIn,
@@ -45,6 +51,7 @@ export const qk = {
     ['cases', slug, 'comments', entityType, entityId] as const,
   outputs: (slug: string) => ['cases', slug, 'outputs'] as const,
   note: (slug: string, version: number) => ['cases', slug, 'outputs', version, 'note'] as const,
+  noteLayout: (slug: string, version: number) => ['cases', slug, 'outputs', version, 'note', 'layout'] as const,
   transitions: (slug: string, version: number) =>
     ['cases', slug, 'outputs', version, 'transitions'] as const,
   diff: (slug: string, from: number, to: number) => ['cases', slug, 'diff', from, to] as const,
@@ -204,6 +211,14 @@ export const useNote = (slug: string, version: number | null) =>
     enabled: version !== null,
   })
 
+export const useNoteLayout = (slug: string, version: number | null) =>
+  useQuery({
+    queryKey: qk.noteLayout(slug, version ?? 0),
+    queryFn: () => apiFetch<NoteLayout>(`${casePath(slug)}/outputs/${version}/note/layout`),
+    enabled: version !== null,
+    retry: false,
+  })
+
 export const useTransitions = (slug: string, version: number | null) =>
   useQuery({
     queryKey: qk.transitions(slug, version ?? 0),
@@ -295,7 +310,7 @@ export const useAudit = (slug: string, offset: number, limit: number) =>
 /** GET /cases/{slug}/audit/verify, run on demand (a button), so a mutation. */
 export function useAuditVerify(slug: string) {
   return useMutation({
-    mutationFn: () => apiFetch<AuditVerify>(`${casePath(slug)}/audit/verify`),
+    mutationFn: () => apiFetch<AuditVerify>(`${casePath(slug)}/audit/chain`),
   })
 }
 
@@ -369,3 +384,55 @@ export function useFetchDocument(caseId: number) {
     onSuccess: () => client.invalidateQueries({ queryKey: qk.documents(caseId) }),
   })
 }
+
+// --- audit & review upgrade -------------------------------------------------------------------
+
+/** POST /cases/{slug}/audit/tamper-test: edits a scratch copy only. */
+export function useTamperTest(slug: string) {
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<TamperTest>(`${casePath(slug)}/audit/tamper-test`, { method: 'POST' }),
+  })
+}
+
+export const usePolicyStatus = (slug: string) =>
+  useQuery({
+    queryKey: ['policy-status', slug],
+    queryFn: () => apiFetch<PolicyStatusReport>(`${casePath(slug)}/policy/status`),
+  })
+
+export const useReviewOverrides = (slug: string) =>
+  useQuery({
+    queryKey: ['review-overrides', slug],
+    queryFn: () => apiFetch<ReviewOverrideRow[]>(`${casePath(slug)}/review/overrides`),
+  })
+
+function useReviewWrite<B>(slug: string, path: 'override' | 'revert') {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: B) =>
+      apiFetch<ReviewVersionResult>(`${casePath(slug)}/review/${path}`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => client.invalidateQueries(),
+  })
+}
+
+export interface ReviewOverrideBody {
+  field_id: string
+  period: string | null
+  action: 'correct'
+  value: string
+  scale: Scale
+  document_id: number
+  page_no: number
+  quote: string
+  reviewer: string
+  reason: string
+}
+
+export const useReviewOverride = (slug: string) => useReviewWrite<ReviewOverrideBody>(slug, 'override')
+
+export const useReviewRevert = (slug: string) =>
+  useReviewWrite<{ override_id: number; reviewer: string; reason: string }>(slug, 'revert')

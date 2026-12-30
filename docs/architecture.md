@@ -77,6 +77,26 @@ Stage notes:
 - **Render.** Outputs go to `storage/outputs/<slug>/v<N>/` and are never overwritten. Each render
   writes a full pack and a masked pack for viewers.
 
+## Current presentation, chat and review components
+
+Details are in [current features](current-features.md).
+
+- **One layout for web, Word and PDF.** `render/note_layout.py` rebuilds the stored note and runs
+  `render/compact_note.py`, the same table builder used for the compact downloads. The web IC
+  note shows 17 section cards, key-figure tiles, jump links and optional sources.
+- **IC note chat.** `api/routes_chat.py` builds the context from the layout the caller may see.
+  `chat/note_meta.py` answers questions about missing data and sections deterministically and
+  resolves short follow-ups. `chat/note_chat.py` sends factual questions to Amazon Bedrock only
+  and checks citations and numbers before returning an answer.
+- **Workbook.** `render/working_v2_core.py` and `render/working_v2_audit.py` build the 14-sheet
+  IPO Working, including live formulas, Sources and Reconciliation.
+- **Policy.** `policy_status.py` reports each rule's status and the overall status.
+- **Review versions.** `review_versions.py` records an override or a reversion, recalculates the
+  analysis and renders a new version without calling a model; `diff.py` compares versions.
+- **Audit.** `audit.py` verifies the global hash chain and appends documented re-anchor events for
+  missing predecessors; it refuses to re-anchor over altered events. `audit_tamper.py` runs the
+  tamper test on a temporary copy of the database.
+
 ## Review loop and output workflow
 
 ```mermaid
@@ -170,7 +190,13 @@ Recordings of calls that touched a non-public document go to `data/replay_privat
 (gitignored). See [ADR 0003](adr/0003-residency-fail-closed.md) and
 [ADR 0004](adr/0004-record-replay-fixtures.md).
 
-## Deployment (demo)
+## Deployment (live)
+
+The live app at [http://saakshya.3.111.245.172.nip.io](http://saakshya.3.111.245.172.nip.io)
+runs as a single container on Amazon Lightsail, serving the built React app and the API, with
+the `saakshya_storage` volume. See [live deployment and rollback](deployment.md).
+
+## Deployment (local Docker Compose)
 
 ```mermaid
 flowchart LR

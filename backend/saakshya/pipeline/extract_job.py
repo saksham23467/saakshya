@@ -37,6 +37,8 @@ from saakshya.catalog import FieldCatalog, load_field_catalog
 from saakshya.db import utc_now
 from saakshya.domain import ParseStatus
 from saakshya.extract.anchor import reanchor
+from saakshya.extract.chunk_extract import extract_rhp_chunks
+from saakshya.extract.exhaustive_search import FieldDisposition, exhaustive_second_pass
 from saakshya.extract.gap_hunt import hunt_gaps
 from saakshya.extract.llm_extract import extract_with_llm
 from saakshya.extract.rules import RULE_EXTRACTORS
@@ -45,6 +47,7 @@ from saakshya.llm import LLMProvider, make_provider
 from saakshya.models import Case, Document, FieldCandidate, FieldValue
 from saakshya.settings import Settings
 from saakshya.verify.gates_345 import load_validators
+from saakshya.verify.reconcile import RhpProvenanceReport, compute_rhp_provenance
 from saakshya.verify.score import build_field_values
 
 log = logging.getLogger(__name__)
@@ -71,6 +74,8 @@ class ExtractionReport:
     candidates_by_extractor: dict[str, int]
     seconds: float
     gap_hunt_found: int  # final usable/review values whose chosen candidate came from the gap hunt
+    rhp_provenance: RhpProvenanceReport | None = None
+    dispositions: list[FieldDisposition] | None = None
 
 
 def _new_run_id(session: Session, label: str) -> str:
@@ -208,7 +213,9 @@ def run_extraction(
         all_cands += rule_cands
 
         index = PageIndex.build(session, case_id) if llm is not None else None
+        dispositions: list[FieldDisposition] = []
         if llm is not None:
+            # Hybrid pass 1: always run targeted LLM extraction first (preserves high-precision baseline).
             got = extract_with_llm(
                 session, case_id, llm, cat, run_id=run_id, index=index, on_replay_miss="error",
                 progress=lambda done, total: report_progress("llm", done, total),
@@ -220,12 +227,48 @@ def run_extraction(
         values = build_field_values(session, case_id, run_id, cat, validators=validators)
         _built(session, case_id, run_id, "first_pass", values)
 
+        if llm is not None and settings.full_rhp_chunk_scan:
+            # Hybrid pass 1b: scan RHP in small overlapping chunks ONLY for missing/exception fields,
+            # never overwriting already-usable targeted or rule-extracted values.
+            gap_keys = {
+                (v.field_id, v.period)
+                for v in values
+                if v.status in ("missing", "exception")
+            }
+            gap_fids = {fid for fid, _ in gap_keys}
+            if gap_fids:
+                chunk_cands = extract_rhp_chunks(
+                    session, case_id, llm, cat, run_id=run_id,
+                    chunk_size=settings.chunk_size, overlap=settings.chunk_overlap,
+                    max_workers=settings.chunk_workers, field_ids=gap_fids, config_dir=cfg,
+                    progress=lambda done, total: report_progress("llm", done, total),
+                )
+                chunk_cands = [
+                    c for c in chunk_cands
+                    if (c.field_id, c.period) in gap_keys
+                ]
+                chunk_cands = _with_anchors(session, chunk_cands, cat)
+                if chunk_cands:
+                    _write(session, case_id, run_id, "llm_chunks", chunk_cands)
+                    all_cands += chunk_cands
+                    values = build_field_values(session, case_id, run_id, cat, validators=validators)
+                    _built(session, case_id, run_id, "after_chunk_scan", values)
+
         if llm is not None and index is not None:
-            missing = [(v.field_id, v.period) for v in values
-                       if v.status in ("missing", "exception")]  # fmt: skip
-            gap = hunt_gaps(session, case_id, llm, cat, index, run_id, missing,
-                            on_replay_miss="error",
-                            progress=lambda done, total: report_progress("gap_hunt", done, total))  # fmt: skip
+            if settings.exhaustive_search or settings.full_rhp_chunk_scan:
+                targets = [(v.field_id, v.period) for v in values
+                           if v.status in ("missing", "review", "exception")]
+                gap, dispositions = exhaustive_second_pass(
+                    session, case_id, llm, cat, index, run_id, targets,
+                    config_dir=cfg, on_replay_miss="error",
+                    progress=lambda done, total: report_progress("gap_hunt", done, total),
+                )
+            else:
+                missing = [(v.field_id, v.period) for v in values
+                           if v.status in ("missing", "exception")]  # fmt: skip
+                gap = hunt_gaps(session, case_id, llm, cat, index, run_id, missing,
+                                on_replay_miss="error",
+                                progress=lambda done, total: report_progress("gap_hunt", done, total))  # fmt: skip
             gap = _with_anchors(session, gap, cat)
             if gap:
                 _write(session, case_id, run_id, "gap_hunt", gap)
@@ -237,6 +280,16 @@ def run_extraction(
                 (v.field_id, v.period) for v in values
                 if v.status in ("usable", "review") and v.candidate_id in from_gap
             }  # fmt: skip
+            if dispositions:
+                append_event(
+                    session, case_id=case_id, actor=ACTOR,
+                    action="extraction.dispositions_recorded",
+                    entity_type="extraction_run", entity_id=run_id,
+                    after={"count": len(dispositions),
+                           "undisclosed": sum(1 for d in dispositions if d.disposition == "undisclosed"),
+                           "not_applicable": sum(1 for d in dispositions if d.disposition == "not_applicable")},
+                )
+                session.commit()
         report_progress("build", 1, 1)
     except Exception as exc:
         session.rollback()
@@ -248,19 +301,23 @@ def run_extraction(
         session.commit()
         raise
 
+    rhp_prov = compute_rhp_provenance(session, case_id, run_id)
     report = ExtractionReport(
         run_id=run_id,
         counts_by_status=_status_counts(values),
         candidates_by_extractor=dict(sorted(Counter(c.extractor for c in all_cands).items())),
         seconds=round(time.monotonic() - started, 1),
         gap_hunt_found=len(gap_found),
+        rhp_provenance=rhp_prov,
+        dispositions=dispositions or None,
     )
     append_event(
         session, case_id=case_id, actor=ACTOR, action="extraction.run_finished",
         entity_type="extraction_run", entity_id=run_id,
         after={"counts_by_status": report.counts_by_status,
                "candidates_by_extractor": report.candidates_by_extractor,
-               "gap_hunt_found": report.gap_hunt_found, "seconds": report.seconds},
+               "gap_hunt_found": report.gap_hunt_found, "seconds": report.seconds,
+               "rhp_provenance": rhp_prov.as_dict()},
     )  # fmt: skip
     session.commit()
     return report

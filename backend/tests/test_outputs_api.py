@@ -153,6 +153,54 @@ def test_note_endpoint_by_tier(ws):
     assert client.get("/cases/tonbo/outputs/4/note").status_code == 404
 
 
+def test_note_layout_matches_docx_and_respects_tier(ws, tmp_path):
+    """The web layout endpoint returns the tables the DOCX draws, with the note's tier rules."""
+    import docx
+
+    from saakshya.render.note_tables import soft_wrap
+
+    client, _session, _case, _ = ws
+    folder = _render_v1(ws)
+    login(client, "vikram.reviewer")
+    layout = client.get("/cases/tonbo/outputs/1/note/layout").json()
+    assert layout["version"] == 1 and layout["sections"]
+    assert [t["id"] for t in layout["tiles"]] == ["verdict", "issue_size", "pe", "anchor", "policy"]
+    doc = docx.Document(str(folder / "IC_Note_v1.docx"))
+    drawn = []
+    for el in doc.element.body:
+        if el.tag.endswith("}tbl"):
+            t = docx.table.Table(el, doc)
+            rows = []
+            for row in t.rows:
+                vals, prev = [], None
+                for c in row.cells:
+                    if c._tc is prev:
+                        continue
+                    prev = c._tc
+                    vals.append(" ".join(c.text.split()))
+                rows.append(vals)
+            drawn.append(rows)
+    served = []
+    for sec in layout["sections"]:
+        for t in sec["tables"]:
+            rows = [list(t["headers"])] if t["headers"] else []
+            # the layout strips "(under review)" / "· check" into a review flag
+            rows += [[c["text"] for c in r["cells"]] for r in t["rows"]]
+            served.append(rows)
+    assert len(served) == len(drawn)
+    for a, b in zip(served, drawn):
+        strip = lambda rows: [[" ".join(soft_wrap(c).replace("(under review)", "").split()) for c in r] for r in rows]
+        assert len(a) == len(b)
+        for ra, rb in zip(strip(a), strip(b)):
+            assert [c.replace(" · check", "").strip() for c in ra] == [
+                c.replace(" · check", "").strip() for c in rb
+            ]
+    login(client, "nina.viewer")
+    masked = client.get("/cases/tonbo/outputs/1/note/layout").json()
+    assert MASKED_TEXT in json.dumps(masked, ensure_ascii=False)
+    assert client.get("/cases/tonbo/outputs/4/note/layout").status_code == 404
+
+
 def test_diff_endpoint(ws):
     client, _session, _case, _ = ws
     login(client, "vikram.reviewer")

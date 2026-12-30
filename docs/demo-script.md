@@ -1,17 +1,42 @@
-# Saakshya demo script (about 7 minutes)
+# Saakshya demo script
 
-This follows the beats of the design spec (§13), adjusted to what the build really does.
-Every number quoted below was measured on the replay demo stack; nothing here is staged.
+Start with the live demo below for the hosted app. The earlier local replay demo follows it.
 
-## Before you start
+## Live demo
+
+Open [http://saakshya.3.111.245.172.nip.io](http://saakshya.3.111.245.172.nip.io) and select
+**Tonbo Imaging**. Use `asha.analyst` or `vikram.reviewer`; overrides need a reviewer.
+Sign-in details are provided separately. About 7–8 minutes.
+
+| Step | Do | See |
+|---|---|---|
+| 1. Web IC note (1:30) | Open **IC note**, use the jump links, and turn on **Show sources** | Key-figure tiles and 17 section cards; opening a source shows the cited page |
+| 2. Ask the IC note (1:30) | Ask "what all things are missing", then reply "yes". Ask one factual question, such as "Who are the promoters?" | The first two are answered directly from the note with citations. The factual answer comes from Amazon Bedrock and cites its rows |
+| 3. Downloads (1:00) | Download the IC note and open the IPO Working workbook | A compact 9–10 page note in AU Bank's section order; 14 Excel sheets with live formulas, **Sources** (document, page, quote) and **Reconciliation** |
+| 4. Policy (0:45) | Open **Policy & sizing** | PASS, FAIL, CONDITIONAL or MANUAL_REVIEW for each rule, and the overall status |
+| 5. Correction (1:45) | In **Versions & sign-off → Reviewer override & revert**, override a field with a supporting page and quote. Use **Compare versions**, then **Revert** | A new recalculated version, the differences, and another new version after reverting. Do this on a demo case only: it saves real versions |
+| 6. Audit (0:45) | Open **Audit trail**, click **Verify chain**, then **Tamper test** | The documented re-anchor, a verified chain, and detection of a change made only to a temporary copy |
+| 7. Accuracy (0:45) | Report the extraction evaluation results | 98.7% (150/152) on the baseline answer key; the expanded key gives 96.9% (157/162). Say that the answer keys are AI-prepared and not human-verified |
+
+Close with: "Every number in the IC note carries its evidence. Decision support, never decision
+making." Details: [current features](current-features.md). Deployment and rollback:
+[deployment guide](deployment.md).
+
+---
+
+## Earlier local replay demo
+
+The following steps and screenshots describe the earlier local Docker Compose demo and its
+recorded replay results. The live steps above take precedence for the hosted app.
+
+### Before you start
 
 1. `docker compose up --build` from the repo root (first start seeds both cases, about 3.5
    minutes with warm image caches). Or run `scripts/demo.ps1`, which waits and prints the logins.
 2. Open http://localhost:8080. Use a **fresh** stack for a clean run: the review loop writes an
    override, a new version and approvals. Reset with `docker compose down -v`.
-3. Logins (synthetic, local demo only): `meera.approver` / `meera-demo-pass`,
-   `kabir.approver` / `kabir-demo-pass`, `nina.viewer` / `nina-demo-pass`
-   (all five are in the [README](../README.md#demo-logins)).
+3. Sign in as `meera.approver`, `kabir.approver` or `nina.viewer` using the sign-in details from
+   the demo owner (all five roles are in the [README](../README.md#demo-logins)).
 
 Version numbers: a fresh Docker stack starts each case at **v1**, so the regenerate below makes
 **v2**. The screenshots were captured on a working copy that already had v1–v3, so they show v4.
@@ -116,7 +141,7 @@ Version numbers: a fresh Docker stack starts each case at **v1**, so the regener
 - **See:** the source pane opens on the RHP page with the line highlighted. Every line is
   tagged EXTRACTED (blue), CALCULATED (green), AI NARRATIVE (violet) or TEMPLATE (memo lines);
   exceptions are amber. The note follows the bank's 17-section layout.
-  Most narrative sections read "Commentary to be written by the reviewer": the local 7B
+  Most narrative sections read "AI narrative unavailable – reviewer to draft": the local 7B
   model's sentences mostly failed the critic, and we show the fallback rather than unchecked
   prose. Recommendation is blank, for the committee.
 - **Do:** tab **Outputs** → `IPO_Working_v1.xlsx` → open in Excel.
@@ -150,7 +175,7 @@ Version numbers: a fresh Docker stack starts each case at **v1**, so the regener
 
 - **Do:** **Dashboard** of Tonbo, then back → Govindah Nutrition → **Dashboard**.
 - **See:** the rubric scorecard. Tonbo: 12 pass, 1 fail. Govindah: 10 pass, 1 info, 2 fail.
-  The answer keys are hand-verified, so extraction is scored against the 95% target and fails
+  The answer keys are AI-prepared and not human-verified. Extraction is scored against the 95% target and, in this earlier replay run, fails
   on both (Tonbo 78.4%, 116/148; Govindah 37.3%, 22/59). Govindah's note also has one section
   (Risks) whose every line rests on a value still under review. In both, no wrong value was
   ever marked usable.

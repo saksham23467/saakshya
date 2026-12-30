@@ -47,6 +47,14 @@ def provider_status(settings: Settings) -> list[dict]:
     ok, reason = bedrock_status(settings)
     out.append({"name": "bedrock", "available": ok, "reason": reason,
                 "model": settings.bedrock_model, "region": settings.bedrock_region})  # fmt: skip
+    import os
+
+    from saakshya.llm.openai_provider import DEFAULT_MODEL as _OPENAI_DEFAULT
+    from saakshya.llm.openai_provider import openai_status
+
+    o_ok, o_reason = openai_status(settings)
+    out.append({"name": "openai", "available": o_ok, "reason": o_reason,
+                "model": os.environ.get("SAAKSHYA_OPENAI_MODEL", _OPENAI_DEFAULT)})  # fmt: skip
     try:
         r = httpx.get(f"{settings.ollama_host.rstrip('/')}/api/tags", timeout=2.0)
         r.raise_for_status()

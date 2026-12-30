@@ -68,6 +68,7 @@ from saakshya.models import (
     FieldCandidate,
     FieldOverride,
     MetricRow,
+    OverrideReversion,
     PolicyRow,
 )
 from saakshya.policy.rules import load_policy_rules
@@ -276,8 +277,11 @@ def run_analysis(
             materiality=load_materiality(cfg / "materiality.yaml"),
             offer_structure=ctx.case_cfg.offer_structure,
         )  # fmt: skip
+        reverted = select(OverrideReversion.override_id)
         overrides = list(session.scalars(
-            select(FieldOverride).where(FieldOverride.case_id == case_id).order_by(FieldOverride.id)
+            select(FieldOverride)
+            .where(FieldOverride.case_id == case_id, FieldOverride.id.not_in(reverted))
+            .order_by(FieldOverride.id)
         ))  # fmt: skip
         chosen_ids = {o.chosen_candidate_id for o in overrides if o.chosen_candidate_id}
         chosen = (

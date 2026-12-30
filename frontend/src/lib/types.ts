@@ -333,10 +333,108 @@ export interface AuditEvent {
   hash: string
 }
 
+export interface ChainBreak {
+  event_id: number
+  action: string
+  ts: string | null
+  kind: 'missing_predecessor' | 'altered' | 'unlinked'
+  after_event_id: number | null
+  missing_ids: number[]
+  expected_prev_hash: string
+  stored_prev_hash: string
+  stored_hash: string
+  covered_by: number | null
+}
+
+export interface ChainReanchor {
+  event_id: number
+  ts: string | null
+  actor: string
+  reason: string | null
+  covers: number[]
+  valid: boolean
+  problem: string | null
+}
+
 export interface AuditVerify {
   ok: boolean
   checked: number
   first_bad_event_id: number | null
+  status?: 'ok' | 'reanchored' | 'broken'
+  total?: number
+  head_hash?: string | null
+  breaks?: ChainBreak[]
+  reanchors?: ChainReanchor[]
+}
+
+export interface TamperTest {
+  scratch_copy: string
+  target_event_id: number
+  edit: { field: string; before: string | null; after: string | null }
+  scratch_before: AuditVerify
+  scratch_after: AuditVerify
+  detected: boolean
+  detected_at_event_id: number | null
+  detected_at_target: boolean
+  new_breaks: ChainBreak[]
+  tamper_found_at_event_id: number | null
+  live_unchanged: boolean
+}
+
+export type PolicyStatusWord = 'PASS' | 'FAIL' | 'CONDITIONAL' | 'MANUAL_REVIEW'
+
+export interface PolicyStatusReport {
+  case: string
+  analysis_id: string
+  latest_output: { version: number; analysis_id: string } | null
+  provisional: boolean
+  overall: PolicyStatusWord
+  if_unblocked: PolicyStatusWord
+  engine_conclusion: string
+  counts: Record<PolicyStatusWord, number>
+  manual_review_rules: string[]
+  failed_rules: string[]
+  conditional_rules: string[]
+  open_hard_blocks: string[]
+  rules: {
+    rule_id: string
+    title: string
+    status: PolicyStatusWord
+    kind: string | null
+    clause: string | null
+    clause_text: string | null
+    comparator: string
+    threshold: string | null
+    actual: string | null
+    reasons: string[]
+  }[]
+}
+
+export interface ReviewOverrideRow {
+  id: number
+  field_id: string
+  period: string | null
+  action: string
+  value: string | null
+  replaced_value: string | null
+  actor: string
+  reason: string
+  created_at: string
+  reverted: boolean
+  reverted_by: string | null
+  revert_reason: string | null
+  in_force: boolean
+}
+
+export interface ReviewVersionResult {
+  version: number
+  analysis_id: string
+  previous_version: number | null
+  conclusion: string
+  override_id?: number
+  reverted_override_id?: number
+  field_id: string
+  period: string | null
 }
 
 // --- review (Task 4) --------------------------------------------------------------------------
@@ -516,7 +614,7 @@ export interface Dismissal {
 // --- New IPO pipeline (/pipeline/*) -------------------------------------------------------------
 
 export type OfferStructure = 'fresh_only' | 'ofs_only' | 'fresh_and_ofs'
-export type ProviderName = 'ollama' | 'gemini' | 'bedrock'
+export type ProviderName = 'ollama' | 'gemini' | 'bedrock' | 'openai'
 
 /** GET /pipeline/providers: which live models a run may use now. */
 export interface ProviderStatus {
@@ -564,4 +662,69 @@ export interface PipelineRun {
   updated_at: string
   case_exists?: boolean
   log?: Array<{ at: string; action: string; detail: string | null }>
+}
+
+/** GET /cases/{slug}/outputs/{version}/note/layout: the note as the tables the DOCX/PDF draw. */
+export interface NoteLayoutSource {
+  tag: ProvenanceTag
+  label: string | null
+  citations: string[]
+  refs: Array<[number, number] | null>
+  fact_ref: string | null
+  fact_refs: string[]
+  review: boolean
+  reviews: string[]
+}
+
+export interface NoteLayoutCell {
+  text: string
+  review: boolean
+  reviews: string[]
+}
+
+export interface NoteLayoutRow {
+  cells: NoteLayoutCell[]
+  kind: '' | 'exception' | 'grey' | 'issuer' | 'narrative' | 'average' | string
+  review: boolean
+  sources: NoteLayoutSource[]
+}
+
+export interface NoteLayoutTable {
+  title: string | null
+  headers: string[]
+  numeric_cols: number[]
+  status_col: number | null
+  widths: number[] | null
+  kv: boolean
+  pointer: boolean
+  rows: NoteLayoutRow[]
+}
+
+export interface NoteLayoutSection {
+  name: string
+  number: number
+  narrative_status: string | null
+  tables: NoteLayoutTable[]
+}
+
+export interface NoteLayoutTile {
+  id: 'verdict' | 'issue_size' | 'pe' | 'anchor' | 'policy' | string
+  label: string
+  value: string
+  detail: string | null
+}
+
+export interface NoteLayout {
+  case_name: string
+  as_of: string
+  as_of_display: string
+  stage: string
+  analysis_id: string
+  version: number
+  synthetic: boolean
+  banner: string | null
+  header: string
+  conclusion_line: string
+  tiles: NoteLayoutTile[]
+  sections: NoteLayoutSection[]
 }

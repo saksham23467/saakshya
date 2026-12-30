@@ -63,12 +63,25 @@ def case_periods(session: Session, case_id: int) -> list[str]:
     case = session.get(Case, case_id)
     if case is None:
         raise ValueError(f"no case {case_id}")
-    as_of = case.as_of
-    fy = as_of.year + 1 if as_of.month >= 4 else as_of.year
+    ref_date = case.as_of.date()
+    rhp = session.scalar(
+        select(Document)
+        .where(
+            Document.case_id == case_id,
+            Document.doc_type == DocType.rhp,
+            Document.parse_status == ParseStatus.parsed,
+            Document.duplicate_of.is_(None),
+        )
+        .order_by(Document.id)
+        .limit(1)
+    )
+    if rhp is not None and rhp.doc_date is not None and rhp.doc_date < ref_date:
+        ref_date = rhp.doc_date
+    fy = ref_date.year + 1 if ref_date.month >= 4 else ref_date.year
     eligible: list[tuple[str, date]] = []
     for month, day, q in _QUARTER_ENDS:
         end = date(fy - 1 if month >= 4 else fy, month, day)
-        if (as_of.date() - end).days >= _RESULTS_LAG_DAYS:
+        if (ref_date - end).days >= _RESULTS_LAG_DAYS:
             eligible.append((f"Q{q}FY{fy}", end))
     stub = eligible[-1][0] if eligible else None
     if len(eligible) > 1:
@@ -488,6 +501,34 @@ def _real_document_ids(items: list, numbers: dict[int, int]) -> list:
     return out
 
 
+TOC_FOCUS_MIN_PAGES = 40  # only narrow routed sets too large to fit a model call whole
+
+
+def _toc_focus(session, case_id: int, chunk: list[FieldSpec], refs: list[PageRef]) -> list[PageRef]:
+    """Narrow a large routed page set with the ToC section ranges (saakshya.parse.toc).
+    Any failure, or a document without a usable ToC, leaves `refs` unchanged."""
+    try:
+        from saakshya.parse.toc import build_toc_route, focus_pages, load_aliases
+        from saakshya.settings import get_settings
+
+        targets = sorted({t for s in chunk for t in s.target_sections})
+        if not targets:
+            return refs
+        aliases = load_aliases(get_settings().config_dir)
+        routes = {}
+        for did in {r.document_id for r in refs}:
+            doc = session.get(Document, did)
+            if doc is None or doc.doc_type != DocType.rhp:
+                continue
+            pages = list(session.scalars(
+                select(Page).where(Page.document_id == did).order_by(Page.page_no)
+            ))
+            routes[did] = build_toc_route(pages, aliases, doc.page_count)
+        return focus_pages(refs, routes, targets)
+    except Exception:  # noqa: BLE001 - routing aid only; never fail extraction
+        return refs
+
+
 def _run_chunk(session, case_id, provider, index, key, chunk, periods, run_id, extractor, override):
     expected = {(s.id, p): s for s in chunk for p in _expected_periods(s, periods)}
     schema = _schema(chunk, periods)
@@ -502,6 +543,10 @@ def _run_chunk(session, case_id, provider, index, key, chunk, periods, run_id, e
         if not refs:
             types = {t for s in chunk for t in s.doc_types}
             refs = [h.ref for h in index.search(query, doc_types=types, k=8)]
+    if override is None and refs and len(refs) > TOC_FOCUS_MIN_PAGES:
+        # Long filings: when the routed set is too large to send whole, keep the pages inside
+        # the Table-of-Contents ranges of the group's target sections (falls back to `refs`).
+        refs = _toc_focus(session, case_id, chunk, refs)
     fixed = len(SYSTEM_PROMPT) + len(json.dumps(schema)) + len(build_prompt(lines, ""))
     budget = int(provider.capabilities.max_input_tokens * CHARS_PER_TOKEN) - fixed
     chosen, n_routed = _select_pages(session, index, refs, query, budget)

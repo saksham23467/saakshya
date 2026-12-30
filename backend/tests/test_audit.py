@@ -1,3 +1,4 @@
+from sqlalchemy import text
 from datetime import datetime
 
 from saakshya.audit import append_event, verify_chain
@@ -21,8 +22,13 @@ def test_tampering_is_detected(session):
         session, case_id=None, actor="system", action="update", entity_type="case", entity_id=1,
         after={"x": 2},
     )
-    e2.after_json = '{"x": 999}'
     session.commit()
+    session.execute(text("DROP TRIGGER IF EXISTS audit_events_no_update"))
+    session.execute(
+        text("UPDATE audit_events SET after_json = :a WHERE id = :i"), {"a": '{"x": 999}', "i": e2.id}
+    )
+    session.commit()
+    session.expire_all()
     report = verify_chain(session)
     assert report.ok is False and report.first_bad_event_id == e2.id
 

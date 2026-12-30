@@ -9,6 +9,8 @@ limits and exposure tables, the proposal, the deviation statement and the anchor
 
 from __future__ import annotations
 
+import re
+
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, timedelta
@@ -45,7 +47,22 @@ class NoteContext:
     case_cfg: object = None
     profile: str = "mainboard"
     anchor_names: tuple[str, ...] = ()
+    anchor_rows: tuple = ()
     anchor_cite: str | None = None
+    # RHP-only profile tables (Board of Directors, Products / segments, Business highlights),
+    # built by saakshya.extract.profile_tables from the RHP pages; None when no RHP is stored.
+    profile_tables: object = None
+    # name key -> (name, shares, page, category) from the RHP selling-shareholder offer tables
+    selling_offer: dict = None  # type: ignore[assignment]
+    # RHP-only inputs of the analysis layer (saakshya.render.analysis_layer): ownership before
+    # the issue, the promoters' holding, the order book, governance/litigation flags, and the
+    # full selling-shareholder list. Empty when no RHP is stored.
+    ownership: tuple = ()
+    promoters_holding: object = None
+    order_book: tuple | None = None
+    governance_flags: tuple = ()
+    sellers: tuple = ()
+    seller_pages: tuple = ()
 
 
 def _crore(v: Decimal | str | None) -> str:
@@ -276,10 +293,11 @@ def deviation(fl: _Filler, analysis, ctx: NoteContext) -> list[NoteLine]:
 
 
 def anchor_quality(fl: _Filler, analysis, ctx: NoteContext) -> list[NoteLine]:
-    """The anchor book in two lines: size and price, and domestic mutual fund participation."""
+    """The anchor book summary plus the totals when the allocation letter names the investors."""
+    from decimal import Decimal
     from saakshya.render.note import NoteLine
 
-    return [
+    lines: list[NoteLine] = [
         _compose(fl, "Anchor book",
                  "{{field:anchor.anchor_portion_shares}} shares at {{field:anchor.anchor_price}} = "
                  "{{metric:anchor_value}}, {{metric:anchor_pct_of_issue}} of the issue", tag="CALCULATED"),
@@ -287,13 +305,125 @@ def anchor_quality(fl: _Filler, analysis, ctx: NoteContext) -> list[NoteLine]:
                  "{{field:anchor.anchor_mf_count}} domestic mutual funds through "
                  "{{field:anchor.anchor_mf_scheme_count}} schemes took {{field:anchor.anchor_mf_share}} "
                  "of the anchor book"),
-        *(
-            [NoteLine("CALCULATED", "Anchor investors named in the allocation letter",
-                      ", ".join(ctx.anchor_names),
-                      (ctx.anchor_cite,) if ctx.anchor_cite else (), False)]
-            if ctx.anchor_names else []
-        ),
     ]
+    cites = (ctx.anchor_cite,) if ctx.anchor_cite else ("Anchor allocation letter",)
+    # The note shows only the totals here; the breakdown by type and the ten largest anchors
+    # are separate tables built from ctx.anchor_rows.
+    if ctx.anchor_rows:
+        has_alloc = any(r.shares is not None for r in ctx.anchor_rows)
+        if has_alloc:
+            tot_shares = sum(r.shares or 0 for r in ctx.anchor_rows)
+            tot_cr = sum(
+                Decimal(r.amount_cr.replace(",", ""))
+                for r in ctx.anchor_rows
+                if r.amount_cr
+            )
+            tot_pct = sum(
+                Decimal(r.pct.rstrip("%"))
+                for r in ctx.anchor_rows
+                if r.pct
+            )
+            # Each row's share is rounded to 2 decimals, so the summed shares can drift by up to
+            # half a unit in the last place per row. When every row carries a share and the sum
+            # is within that rounding band of 100%, show 100.00%; otherwise show the exact sum.
+            pct_rows = [r for r in ctx.anchor_rows if r.pct]
+            tot_pct_text = f"{tot_pct:.2f}%"
+            if pct_rows and len(pct_rows) == len(ctx.anchor_rows):
+                band = Decimal("0.005") * len(pct_rows) + Decimal("0.0001")
+                if abs(tot_pct - Decimal(100)) <= band:
+                    tot_pct_text = "100.00%"
+            header = ("Anchor investors", "Shares allocated", "Amount (₹ Cr)", "% of anchor portion")
+            summary_row = (
+                f"Total ({len(ctx.anchor_rows)} anchor investors)",
+                f"{tot_shares:,}",
+                f"{tot_cr:,.2f}" if any(r.amount_cr for r in ctx.anchor_rows) else "Not disclosed in RHP",
+                tot_pct_text if pct_rows else "Not disclosed in RHP",
+            )
+        else:
+            header = ("Anchor investors", "Number")
+            summary_row = (f"Total ({len(ctx.anchor_rows)} anchor investors)", str(len(ctx.anchor_rows)))
+        lines.append(NoteLine("EXTRACTED", "Anchor investor totals", " ".join(summary_row), cites, False,
+                              grid=(header, summary_row)))
+    elif ctx.anchor_names:
+        summary_row = (f"Total ({len(ctx.anchor_names)} anchor investors)", str(len(ctx.anchor_names)))
+        lines.append(NoteLine("EXTRACTED", "Anchor investor totals", " ".join(summary_row), cites, False,
+                              grid=(("Anchor investors", "Number"), summary_row)))
+    allocated = sorted(
+        (r for r in (ctx.anchor_rows or ()) if getattr(r, "shares", None)),
+        key=lambda r: (-r.shares, r.serial),
+    )
+    sentence = ""
+    review = False
+    if allocated:
+        from types import SimpleNamespace
+
+        from saakshya.render import analysis_layer as al
+
+        top = allocated[:6]
+        names = [" ".join(r.name.split()) for r in top]
+        joined = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+        total = sum(r.shares for r in allocated)
+        share = al.q(Decimal(sum(r.shares for r in top)) / Decimal(total) * 100)
+        d = al.Data(analysis if analysis is not None else SimpleNamespace(facts=[], metrics=[]), ctx)
+        mf_count = al.anchor_types(d, ctx)[0][0][1]
+        reported_mf, review = d.fnum("anchor.anchor_mf_scheme_count")
+        if reported_mf is None or int(reported_mf) != mf_count:
+            review = False
+        count = len(ctx.anchor_rows)
+        lead = f"The anchor book has {count} investor{'s' if count != 1 else ''}"
+        if mf_count:
+            lead += (f", including {mf_count} domestic mutual fund scheme{'s' if mf_count != 1 else ''}"
+                     + (" (under review)" if review else ""))
+        if len(allocated) > len(top):
+            sentence = (f"{lead}, and the {len(top)} largest by allocation are {joined}, "
+                        f"which together took {share:.2f}% of the allocated anchor shares.")
+        else:
+            sentence = f"{lead}: {joined}."
+    elif ctx.anchor_names:
+        from saakshya.extract.guards import smart_title
+
+        names = [smart_title(n) if n.isupper() else n for n in ctx.anchor_names[:6]]
+        joined = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+        n = len(ctx.anchor_names)
+        sentence = (f"The anchor allocation letter names {n} investor{'s' if n != 1 else ''}"
+                    + (", including " if n > len(names) else ": ") + joined + ".")
+    if sentence:
+        label = "Largest anchor investors" if allocated else "Anchor investors"
+        lines.insert(2, NoteLine("EXTRACTED", label, sentence, cites, review))
+    return lines
+
+
+def peer_comparison(fl: _Filler, analysis, ctx: NoteContext, case_name: str = "") -> list[NoteLine]:
+    """The Peer Comparison table of the Valuation section: the issuer and each listed peer with
+    face value, EPS, P/E, RoNW and NAV, as the RHP's comparison table (or, only when the RHP
+    does not give it, an allow-listed market page) prints them. A cell the source does not print
+    is a dash and a printed NA stays NA; nothing is filled in. The table is arranged from the
+    stored peer text fields; it computes nothing."""
+    from saakshya.extract.peers import RONW_FIELD, TABLE_FIELD, comparison_grid
+    from saakshya.render.note import NOT_AVAILABLE, NoteLine
+
+    usable = ("OK", "REVIEW")
+    table = fl.facts.get((TABLE_FIELD, None))
+    if table is None or table.status not in usable or not table.value:
+        why = table.status if table is not None else "MISSING"
+        return [NoteLine("EXTRACTED", "Peer comparison", f"{NOT_AVAILABLE} – {why}", (), True,
+                         fact_ref=f"field:{TABLE_FIELD}")]  # fmt: skip
+    ronw = fl.facts.get((RONW_FIELD, None))
+    ronw_text = ronw.value if ronw is not None and ronw.status in usable else None
+    name = fl.resolve("field:issuer.legal_name")[0]
+    issuer = name if not name.startswith("[not available") else (case_name or "Issuer")
+    grid = comparison_grid(table.value, ronw_text, issuer)
+    if len(grid) < 2:
+        return [NoteLine("EXTRACTED", "Peer comparison", f"{NOT_AVAILABLE} – MISSING", (), True,
+                         fact_ref=f"field:{TABLE_FIELD}")]  # fmt: skip
+    review = table.status == "REVIEW" or (ronw is not None and ronw.status == "REVIEW" and ronw_text)
+    cites = tuple(dict.fromkeys(
+        c for c in (fl.fact_cite(f) for f in (table, ronw) if f is not None and f.value) if c
+    ))
+    text = "; ".join(" | ".join(row) for row in grid[1:])
+    label = "Peer comparison (under review)" if review else "Peer comparison"
+    return [NoteLine("EXTRACTED", label, text, cites, bool(review), fact_ref=f"field:{TABLE_FIELD}",
+                     fact_refs=(f"field:{TABLE_FIELD}", f"field:{RONW_FIELD}"), grid=tuple(grid))]  # fmt: skip
 
 
 BLOCKS = {
@@ -302,9 +432,142 @@ BLOCKS = {
 }  # fmt: skip
 
 
+def _pages_label(pages) -> str:
+    ps = sorted({p for p in pages if p})
+    if not ps:
+        return "RHP"
+    if len(ps) == 1:
+        return f"RHP page {ps[0]}"
+    contiguous = ps[-1] - ps[0] == len(ps) - 1
+    return f"RHP pages {ps[0]}–{ps[-1]}" if contiguous else "RHP pages " + ", ".join(str(p) for p in ps)
+
+
+def _profile_grid(label: str, header: tuple[str, ...], body: list[tuple[str, ...]], pages) -> list:
+    from saakshya.extract.profile_tables import NOT_DISCLOSED
+    from saakshya.render.note import NoteLine
+
+    if not body:
+        body = [(NOT_DISCLOSED,) + ("",) * (len(header) - 1)]
+    grid = (header, *body)
+    # Page citations go in the label ("Board of Directors (RHP pages 307-309)"): the note must not
+    # print "RHP p.N" source clutter, and a citation string without "p.N" breaks refs parsing.
+    if pages:
+        label = f"{label} ({_pages_label(pages)})"
+    text = "; ".join(" | ".join(row) for row in grid[1:])
+    return [NoteLine("EXTRACTED", label, text, (), False, grid=grid)]
+
+
+_MONTHS = {m: m[:3] for m in ("January", "February", "March", "April", "May", "June", "July",
+                             "August", "September", "October", "November", "December")}
+
+
+def _short_date(text: str) -> str:
+    """'September 29, 2025' -> '29 Sep 2025' so the narrow Since column does not split words."""
+    m = re.fullmatch(r"([A-Z][a-z]+)\s+(\d{1,2}),\s*(\d{4})", text or "")
+    if m and m.group(1) in _MONTHS:
+        return f"{m.group(2)} {_MONTHS[m.group(1)]} {m.group(3)}"
+    return text
+
+
+def board_of_directors(fl, analysis, ctx: NoteContext, case_name: str):
+    """Board of Directors table from the RHP 'Our Management' section (profiles + board table)."""
+    from saakshya.extract.profile_tables import NOT_DISCLOSED
+
+    header = ("#", "Name", "Designation", "Since", "Education", "Experience",
+              "Prior / current roles")
+    pt = ctx.profile_tables
+    body: list[tuple[str, ...]] = []
+    pages: set[int] = set()
+    for i, d in enumerate(getattr(pt, "board", ()) or (), 1):
+        name = d.name.shown + (" (Promoter)" if d.promoter else "")
+        cells = (d.name, d.designation, d.since, d.education, d.experience, d.roles)
+        pg = sorted({c.page for c in cells if c.page and c.verified})
+        pages.update(pg)
+        page_txt = ", ".join(str(p) for p in pg) if pg else NOT_DISCLOSED
+        body.append((str(i), name, d.designation.shown, _short_date(d.since.shown), d.education.shown,
+                     d.experience.shown, d.roles.shown))
+    return _profile_grid("Board of Directors", header, body, pages)
+
+
+def business_segments(fl, analysis, ctx: NoteContext, case_name: str):
+    """Products / business segments table from the RHP 'Our Business' section."""
+    from saakshya.extract.profile_tables import NOT_DISCLOSED
+
+    header = ("Segment", "Description", "Key products")
+    pt = ctx.profile_tables
+    body: list[tuple[str, ...]] = []
+    pages: set[int] = set()
+    for sgm in getattr(pt, "segments", ()) or ():
+        pg = sorted({c.page for c in (sgm.name, sgm.description, sgm.products) if c.page and c.verified})
+        pages.update(pg)
+        seg_name = sgm.name.shown + (f" (page {', '.join(str(p) for p in pg)})" if pg else "")
+        body.append((seg_name, sgm.description.shown, sgm.products.shown))
+    return _profile_grid("Products / business segments", header, body, pages)
+
+
+def business_highlights(fl, analysis, ctx: NoteContext, case_name: str):
+    """Business highlights table: only statements the RHP itself makes, each with its page."""
+    header = ("Metric", "Value", "As of / period", "Page")
+    pt = ctx.profile_tables
+    body: list[tuple[str, ...]] = []
+    pages: set[int] = set()
+    for h in getattr(pt, "highlights", ()) or ():
+        if h.value.page:
+            pages.add(h.value.page)
+        body.append((h.metric, h.value.shown, h.as_of.shown, str(h.value.page) if h.value.page else ""))
+    return _profile_grid("Business highlights", header, body, pages)
+
+
+def _analysis_lines(block: str, fl, analysis, ctx: NoteContext):
+    """Grids of the analysis layer as note lines (one line per table)."""
+    from saakshya.render import analysis_layer as al
+    from saakshya.render.note import NoteLine
+
+    d = al.Data(analysis, ctx)
+    grids = []
+    if block == "overall_view":
+        head, sf = al.verdict(d, ctx)
+        grids = [head, sf]
+        notes = getattr(sf, "notes", None)
+        if notes:
+            grids.append(al.Grid("Also worth noting", ("Area", "Observation"), [(a, b) for a, b in notes],
+                                 [""] * len(notes), (1.6, 6.2)))
+        grids.append(al.key_figures(d, ctx))
+    elif block == "issue_split":
+        grids = al.issue_split(d, ctx)
+    elif block == "ownership":
+        grids = [al.ownership(d, ctx)]
+    elif block == "peer_implied_price":
+        grids = [al.peer_implied(d, ctx)]
+    elif block == "allotment_scenarios":
+        grids = [al.allotment_scenarios(d, ctx)]
+    elif block == "anchor_breakdown":
+        grids = al.anchor_breakdown(d, ctx)
+    out = []
+    for g in grids:
+        grid = (tuple(g.header), *[tuple(str(c)
+                                   for i, c in enumerate(r)) for r in g.rows])
+        text = " ".join(" ".join(c for c in row if c.strip()) for row in grid[1:]) or al.ND
+        ln = NoteLine(g.tag, g.label, text, (), False, grid=grid)
+        ln.analysis_grid = g  # type: ignore[attr-defined]
+        out.append(ln)
+    return out
+
+
 def special_lines(block: str, fl: _Filler, analysis, ctx: NoteContext, case_name: str):
     if block == "memo":
         return memo(fl, analysis, ctx, case_name)
     if block == "proposal_wording":
         return proposal_wording(fl, analysis, ctx, case_name)
+    if block == "peer_comparison":
+        return peer_comparison(fl, analysis, ctx, case_name)
+    if block == "board_of_directors":
+        return board_of_directors(fl, analysis, ctx, case_name)
+    if block == "business_segments":
+        return business_segments(fl, analysis, ctx, case_name)
+    if block == "business_highlights":
+        return business_highlights(fl, analysis, ctx, case_name)
+    if block in ("overall_view", "issue_split", "ownership", "peer_implied_price",
+                 "allotment_scenarios", "anchor_breakdown"):
+        return _analysis_lines(block, fl, analysis, ctx)
     return BLOCKS[block](fl, analysis, ctx)

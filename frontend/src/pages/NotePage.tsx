@@ -1,10 +1,12 @@
 import { X } from 'lucide-react'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { AskNoteButton, AskNotePanel } from '@/components/AskNotePanel'
 import { MaskedValue, isMasked } from '@/components/MaskedValue'
+import { NoteLayoutView, type SourceTarget as Source } from '@/components/NoteLayoutView'
 import { StatusBadge } from '@/components/StatusBadge'
 import { useCase } from '@/lib/caseContext'
 import { PROVENANCE, SYNTHETIC_BANNER } from '@/lib/provenance'
-import { latestVersion, useFact, useNote, useOutputs } from '@/lib/queries'
+import { latestVersion, useFact, useNote, useNoteLayout, useOutputs } from '@/lib/queries'
 import type { NoteLine, NoteSection, ProvenanceTag } from '@/lib/types'
 
 // pdf.js is large: load it with the first source page, not with the app.
@@ -17,15 +19,6 @@ const TAG_COLOUR: Record<ProvenanceTag, string> = {
   EXCEPTION: PROVENANCE.EXCEPTION_TEXT,
   IC: PROVENANCE.IC,
   TEMPLATE: PROVENANCE.TEMPLATE,
-}
-
-/** The source a clicked chip opens: a document page, plus the fact whose highlight to draw. */
-interface Source {
-  documentId: number
-  pageNo: number
-  label: string
-  fieldId: string | null
-  period: string | null
 }
 
 /** "field:financial.pat@FY2026" → { fieldId, period }. */
@@ -56,6 +49,8 @@ const FIGURE_CLASS: Partial<Record<ProvenanceTag, string>> = {
   CALCULATED: 'prov-calculated',
 }
 
+/** The earlier line-by-line view, kept as the fallback when the structured layout is not
+ * available (an older server without the layout endpoint). */
 function Line({ line, onOpen }: { line: NoteLine; onOpen: (s: Source) => void }) {
   if (line.tag === 'IC') {
     return (
@@ -183,7 +178,7 @@ function SourcePane({ source, onClose }: { source: Source; onClose: () => void }
       role="dialog"
       aria-modal="false"
       aria-labelledby="source-title"
-      className="flex min-h-0 flex-col border-l border-hairline bg-mist"
+      className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden border-l border-hairline bg-mist"
     >
       <div className="flex items-center justify-between gap-3 bg-brand px-4 py-2.5 text-white">
         <div className="min-w-0">
@@ -216,33 +211,103 @@ function SourcePane({ source, onClose }: { source: Source; onClose: () => void }
   )
 }
 
+const SOURCES_KEY = 'saakshya.note.showSources'
+
 export function NotePage() {
   const { slug } = useCase()
   const outputs = useOutputs(slug)
   const latest = latestVersion(outputs.data)
-  const note = useNote(slug, latest?.version ?? null)
+  const layout = useNoteLayout(slug, latest?.version ?? null)
+  // The line view is only loaded when the structured layout is unavailable.
+  const note = useNote(slug, layout.isError ? (latest?.version ?? null) : null)
   const [source, setSource] = useState<Source | null>(null)
+  const [chatOpen, setChatOpen] = useState(false)
+  const [showSources, setShowSources] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(SOURCES_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
   const closeSource = useCallback(() => setSource(null), [])
+  const toggleSources = () =>
+    setShowSources((v) => {
+      try {
+        window.localStorage.setItem(SOURCES_KEY, v ? '0' : '1')
+      } catch {
+        /* storage unavailable */
+      }
+      return !v
+    })
 
-  if (outputs.isLoading || note.isLoading) return <p className="p-8 text-sm text-slate">Loading the IC note…</p>
-  const error = outputs.error ?? note.error
+  if (outputs.isLoading || (latest && layout.isLoading) || note.isLoading)
+    return <p className="p-8 text-sm text-slate">Loading the IC note…</p>
+  const error = outputs.error ?? (layout.isError ? note.error : null)
   if (error)
     return (
       <p role="alert" className="p-8 text-sm text-vermilion">
         The IC note could not be loaded: {(error as Error).message}
       </p>
     )
-  if (!latest || !note.data)
+  if (!latest || (!layout.data && !note.data))
     return <p className="p-8 text-sm text-slate">No output has been rendered yet. Regenerate from the Outputs tab.</p>
 
-  const n = note.data
+  // Grid columns: the note, the source drawer when a citation is open, and a slot kept for the
+  // "Ask the IC note" side panel (data-slot="note-chat"), which other work adds beside the note.
+  const columns =
+    source && chatOpen
+      ? 'grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.7fr)]'
+      : source
+        ? 'grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]'
+        : chatOpen
+          ? 'grid-cols-[minmax(0,1fr)_minmax(20rem,0.6fr)]'
+          : 'grid-cols-[minmax(0,1fr)]'
+
+  if (layout.data) {
+    const n = layout.data
+    return (
+      <div className={`relative grid h-full min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden ${columns}`} data-note-view="layout">
+        <div data-note-scroll className="relative min-h-0 min-w-0 overflow-y-auto overscroll-contain bg-mist px-6 pt-6 pb-4 lg:px-10">
+          <div className="mx-auto mb-4 flex max-w-[72rem] flex-wrap items-center justify-between gap-3">
+            <p className="text-xs leading-5 text-slate">
+              The same sections and tables as the downloaded IC note. Saakshya reports compliance with the written
+              policy only; the committee makes the decision.
+            </p>
+            <div className="flex items-center gap-3">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-white px-3 py-1.5 text-[12px] text-ink shadow-card">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="size-3.5 accent-brand"
+                  checked={showSources}
+                  onChange={toggleSources}
+                />
+                Show sources
+              </label>
+              <div data-slot="note-chat" className="contents">
+                {!chatOpen && <AskNoteButton onClick={() => setChatOpen(true)} />}
+              </div>
+            </div>
+          </div>
+          <NoteLayoutView layout={n} slug={slug} showSources={showSources} onOpen={setSource} />
+        </div>
+        {source && <SourcePane source={source} onClose={closeSource} />}
+        {chatOpen && <AskNotePanel key={slug + ":" + latest.version} slug={slug} version={latest.version} onClose={() => setChatOpen(false)} />}
+      </div>
+    )
+  }
+
+  const n = note.data!
   return (
-    <div className={`grid h-full min-h-0 ${source ? 'grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]' : 'grid-cols-1'}`}>
-      <div className="min-h-0 overflow-y-auto bg-mist px-6 py-8">
-        <p className="mx-auto mb-3 max-w-[52rem] text-xs text-slate">
+    <div className={`relative grid h-full min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden ${columns}`} data-note-view="lines">
+      <div data-note-scroll className="relative min-h-0 min-w-0 overflow-y-auto overscroll-contain bg-mist px-6 pt-8 pb-4">
+        <div className="mx-auto mb-3 flex max-w-[52rem] items-start justify-between gap-4">
+        <p className="text-xs text-slate">
           Click a page chip to open its source beside the note. Saakshya reports compliance with the written policy
           only; the committee makes the decision.
         </p>
+        {!chatOpen && <AskNoteButton onClick={() => setChatOpen(true)} />}
+        </div>
         <article
           aria-label={`IC note v${n.version}`}
           className="mx-auto min-h-[73.5rem] max-w-[52rem] bg-white px-14 py-12 shadow-card"
@@ -285,6 +350,7 @@ export function NotePage() {
         </article>
       </div>
       {source && <SourcePane source={source} onClose={closeSource} />}
+      {chatOpen && <AskNotePanel key={slug + ":" + latest.version} slug={slug} version={latest.version} onClose={() => setChatOpen(false)} />}
     </div>
   )
 }

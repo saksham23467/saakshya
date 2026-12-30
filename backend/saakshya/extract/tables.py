@@ -143,26 +143,42 @@ _UNIT_PAREN = re.compile(
     rf"\(\s*(?:all\s+)?(?:(?:amounts?|figures?)\s+)?(?:are\s+)?(?:in\s+)?(?:({_CUR})\s*)?"
     rf"(?:in\s+)?(?:{_SCALE}(?![\w']))?\s*(?:[,;][^()]*)?\)"
 )
-# "(Face value INR 10 per share)" describes the EPS row, not the table's unit.
+# "(Face value INR 10 per share)" or "Basic earnings per share (INR)" describes a per-share row,
+# not the table's unit.
 _FACE_VALUE = re.compile(r"\bface\s+value\b|\bper\s+(?:equity\s+)?share\b")
-_UNIT_PROSE = re.compile(rf"\b(?:amounts?\s+are\s+)?in\s+{_SCALE}\s+of\s+indian\s+rupees")
+_PER_SHARE_PREFIX = re.compile(
+    r"\b(?:per\s+(?:equity\s+)?share|earnings\s+per\s+share|face\s+value|nav\s+per|"
+    r"book\s+value\s+per)\s*$"
+)
+_UNIT_PROSE = re.compile(
+    rf"\b(?:all\s+)?(?:amounts?|figures?)\s+(?:are\s+)?(?:stated\s+)?in\s+{_CUR}\s+{_SCALE}\b"
+    rf"|\b(?:all\s+)?(?:amounts?|figures?)\s+(?:are\s+)?in\s+{_SCALE}\s+{_CUR}\b"
+    rf"|\b(?:amounts?\s+are\s+)?in\s+{_SCALE}\s+of\s+indian\s+rupees\b"
+)
 
 
 def unit_scale(page_text: str) -> Scale | None:
     """The scale a page's tables are stated in: "(₹ in million)", "(in ₹ mn)", "(Rs. in lacs)",
-    "(₹ in Cr.)", "(₹ '000)", "(All amounts are in Million of Indian Rupees ...)"; "(in ₹, ...)"
-    is "none". None when no unit is stated, when two different units are stated, or when a
-    parenthetical mentions the rupee but does not resolve to a unit."""
+    "(₹ in Cr.)", "(₹ '000)", "(All amounts are in Million of Indian Rupees ...)",
+    "All amounts are in INR Millions"; "(in ₹, ...)" is "none". None when no unit is stated,
+    when two different units are stated, or when a parenthetical mentions the rupee but does
+    not resolve to a unit."""
     t = normalise_text(page_text)
     found: set[str] = set()
     for p in _PAREN.finditer(t):
         m = _UNIT_PAREN.fullmatch(p[0])
         if m and (m[1] or m[2]):
+            if not m[2]:
+                before = t[max(0, p.start() - 60) : p.start()]
+                if _PER_SHARE_PREFIX.search(before):
+                    continue
             found.add(scale_key(m[2]) if m[2] else "none")
         elif _HAS_CUR.search(p[0]) and not _FACE_VALUE.search(p[0]):
             return None
     for m in _UNIT_PROSE.finditer(t):
-        found.add(scale_key(m[1]))
+        scale_word = m[1] or m[2] or m[3]
+        if scale_word:
+            found.add(scale_key(scale_word))
     if len(found) != 1:
         return None
     return found.pop()  # type: ignore[return-value]
@@ -646,3 +662,36 @@ def row_values(words: list[WordBox], label_regex: str, columns: list[Column]) ->
     if not rows:
         return {}
     return {p: w.text for p, w in rows[0].cells.items()}
+
+
+_UNIT_HEADER = re.compile(
+    rf"(?:\(|\b)(?:all\s+)?(?:amounts?\s+|figures?\s+)?(?:are\s+)?(?:in\s+)?(?:{_CUR}\s*)?"
+    rf"(?:in\s+)?{_SCALE}\b",
+    re.IGNORECASE,
+)
+
+
+def detect_unit_header(text: str) -> tuple[Scale, str] | None:
+    """The unit header of a financial table and the phrase that states it, e.g.
+    ("million", "(₹ in million)"), ("crore", "Rs. in crores"), ("lakh", "(in lakhs)").
+
+    Unlike ``unit_scale`` (which gives up when a page states two units), this returns the
+    first unit header found in ``text``, so it can be applied to the lines directly above one
+    table. Face-value notes ("face value ₹10 per share") are ignored. None when no unit
+    header is present."""
+    t = normalise_text(text or "")
+    for m in _UNIT_HEADER.finditer(t):
+        window = t[max(0, m.start() - 15) : m.end()]
+        if _FACE_VALUE.search(window):
+            continue
+        phrase = m[0].strip()
+        has_cur = bool(_HAS_CUR.search(phrase))
+        before = t[max(0, m.start() - 12) : m.start()].lower()
+        if not has_cur and not re.search(r"\bin\s+$", phrase.lower()[: phrase.lower().find(m.group(1).lower())] + " ") \
+                and " in " not in f" {phrase.lower()} " and "in " not in before[-3:]:
+            continue  # a bare "million" without "in" / currency is not a unit header
+        return scale_key(m.group(1).lower()), phrase  # type: ignore[return-value]
+    prose = _UNIT_PROSE.search(t)
+    if prose:
+        return scale_key(prose.group(1).lower()), prose[0]  # type: ignore[return-value]
+    return None

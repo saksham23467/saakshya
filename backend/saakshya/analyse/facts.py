@@ -32,6 +32,12 @@ from saakshya.domain import Unit
 from saakshya.extract.llm_extract import _expected_periods, case_periods
 from saakshya.models import Case, Document, FieldCandidate
 from saakshya.verify.gates_345 import same_value
+from saakshya.verify.provisional import provisional_reason
+from saakshya.extract.guards import (
+    addresses_compatible,
+    is_pure_ofs,
+    normalise_extracted_value,
+)
 from saakshya.verify.score import Scored, choose, classify, score_candidates
 
 FactStatus = Literal["OK", "REVIEW", "MISSING", "CONFLICT", "INADMISSIBLE", "NOT_APPLICABLE"]
@@ -108,6 +114,13 @@ def resolve_facts(
         )
     ):
         excluded.setdefault((c.field_id, c.period), []).append(c)
+
+    # Auto-detect pure Offer for Sale from extracted issue.issue_type when case_config omits it,
+    # so objects.* proceeds fields and issue.fresh_issue_* are cleanly marked NOT_APPLICABLE.
+    if offer_structure is None:
+        it_best = choose(groups.get(("issue.issue_type", None), []))
+        if it_best is not None and is_pure_ofs(it_best.candidate.value):
+            offer_structure = "ofs_only"
 
     periods = case_periods(session, case_id)
     out: list[Fact] = []
@@ -191,6 +204,12 @@ def _conflict(spec, period, group: list[Scored], mat: Materiality) -> Fact | Non
 
 def _any_pair_disagrees(values: list[str], unit: Unit, field_id: str, mat: Materiality) -> bool:
     """Pairwise, so the answer never depends on candidate order (agreement is not transitive)."""
+    if field_id == "issuer.registered_office":
+        return any(
+            not addresses_compatible(a, b)
+            for i, a in enumerate(values)
+            for b in values[i + 1 :]
+        )
     return any(
         not values_agree(a, b, unit, field_id, mat)
         for i, a in enumerate(values)
@@ -210,7 +229,11 @@ def _fact(spec, period, best: Scored, group: list[Scored], docs, case, rules) ->
     gate5 = next((r for r in best.results if r.gate == 5), None)
     if gate5 is not None and gate5.result == "fail":
         reasons.append(f"gate 5: {gate5.detail}")
-    if status == "REVIEW":
+    kind = getattr(best, "provisional", None)  # (an older Scored in a running process has none)
+    if kind:  # a saved web page's value: never OK, and the note says so
+        status = "REVIEW"
+        reasons.append(provisional_reason(kind))
+    if status == "REVIEW" and best.passed < 5:
         reasons.append(f"{best.passed} of 5 gates passed")
     tags = {s.candidate.basis for s in group if s.evidenced and s.candidate.basis}
     if c.basis:
@@ -240,7 +263,7 @@ def _fact(spec, period, best: Scored, group: list[Scored], docs, case, rules) ->
         )
     )  # fmt: skip
     return Fact(
-        spec.id, period, status, c.value, spec.unit,
+        spec.id, period, status, (normalise_extracted_value(spec.id, c.value) if spec.unit is Unit.text else c.value), spec.unit,
         basis=basis, basis_source="column" if basis else None,
         candidate_id=c.id, document_id=c.document_id, page_no=c.page_no, quote=c.quote,
         retrieved_at=doc.retrieved_at, stale=stale, gates_passed=best.passed,

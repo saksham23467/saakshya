@@ -46,6 +46,17 @@ class BedrockProvider:
     def generate_json(
         self, system: str, prompt: str, schema: dict, *, sensitive: bool = False
     ) -> dict:
+        return self.generate_json_with_usage(system, prompt, schema)[0]
+
+    def generate_json_with_usage(
+        self,
+        system: str,
+        prompt: str,
+        schema: dict,
+        *,
+        max_tokens: int = MAX_OUTPUT_TOKENS,
+    ) -> tuple[dict, int, int]:
+        """Like ``generate_json`` but also returns (input_tokens, output_tokens) from Bedrock."""
         if not _credentials_present():
             raise LLMError("AWS credentials for Bedrock are not set")
         try:
@@ -70,18 +81,23 @@ class BedrockProvider:
                 modelId=self.model,
                 system=[{"text": system_text}],
                 messages=[{"role": "user", "content": [{"text": prompt}]}],
-                inferenceConfig={"maxTokens": MAX_OUTPUT_TOKENS, "temperature": 0},
+                inferenceConfig={"maxTokens": min(max_tokens, MAX_OUTPUT_TOKENS), "temperature": 0},
             )
             blocks = resp["output"]["message"]["content"]
             text = "".join(b.get("text", "") for b in blocks)
             stop = resp.get("stopReason")
+            usage = resp.get("usage") or {}
         except Exception as exc:  # noqa: BLE001
             code = getattr(exc, "response", {}).get("Error", {}).get("Code") if hasattr(exc, "response") else None
             detail = f"{type(exc).__name__}" + (f"/{code}" if code else "")
             raise LLMError(f"bedrock call failed: {detail}") from None
         if stop == "max_tokens":
             raise LLMError("bedrock answer was cut off at the output token limit")
-        return parse_json_object(clean_json_text(text))
+        return (
+            parse_json_object(clean_json_text(text)),
+            int(usage.get("inputTokens") or 0),
+            int(usage.get("outputTokens") or 0),
+        )
 
 
 def bedrock_status(settings) -> tuple[bool, str | None]:

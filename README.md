@@ -7,7 +7,7 @@ Investment Working Automation*. It reads an IPO prospectus (the Red Herring Pros
 RHP, about 550 pages) and drafts the two documents a bank's debt capital markets (DCM) desk
 prepares by hand before investing in an IPO:
 
-- an **IPO Working**: an Excel workbook with live formulas;
+- an **IPO Working**: a 14-sheet Excel workbook with live formulas;
 - an **Investment Committee (IC) Note**: Word and PDF, in the bank's 17-section layout.
 
 It also writes an **Exception Report** and a hash-chained **Audit Trail**. A reviewer workspace
@@ -22,6 +22,116 @@ never recommends investing or not. *Decision support, never decision making.*
 The reference case is **Tonbo Imaging India Ltd** (mainboard). A second case, **Govindah
 Nutrition Ltd** (BSE SME), shows that it is not hardcoded to Tonbo.
 
+## AUreka Final Presentation: what is live now
+
+**Live demo:** http://saakshya.3.111.245.172.nip.io, three IPO cases and the five maker-checker
+roles from [Demo logins](#demo-logins) (analyst, reviewer, two approvers, viewer; users are in
+[config/users.yaml](config/users.yaml), stored as scrypt hashes).
+
+| Case | What it shows |
+|---|---|
+| `tonbo` | Tonbo Imaging (mainboard, 14 documents), the reference case |
+| `tatacapital` | Tata Capital, an NBFC with a Division III balance sheet (14 documents) |
+| `lgelectronics` | LG Electronics India (mainboard, 11 documents, 502-page RHP) |
+
+The Evaluation scorecard and its proof tiles are hidden for Tata Capital and LG Electronics.
+
+### Current features
+
+See [current features](docs/current-features.md) for the full list,
+[the live demo guide](docs/demo-script.md#live-demo) and
+[live deployment and rollback](docs/deployment.md).
+
+| Feature | What is live |
+|---|---|
+| Web IC note | 17 section cards, key-figure tiles, section jump links and **Show sources** |
+| Ask the IC note | Amazon Bedrock only; answers cite the note's rows and every number is checked against them. Questions about missing or under-review data and about sections are answered directly without a model call; short follow-ups use the conversation history |
+| Audit | Documented, append-only chain re-anchor; **Verify chain**; **Tamper test** on a temporary copy |
+| Review | Override → automatic recalculation → version diff → revert; every step creates a new version |
+| Policy | PASS / FAIL / CONDITIONAL / MANUAL_REVIEW for each rule, plus an overall status |
+| IPO Working Excel | 14 sheets with live formulas, a Sources sheet with document, page and quote, and a Reconciliation sheet |
+| IC note download | Compact 9–10 page Word and PDF in AU Bank's section order |
+| Accuracy | Tonbo **98.7% (150/152)** on the baseline answer key and **96.9% (157/162)** on the expanded key. The answer keys are AI-prepared, not human-verified |
+| Tests | Backend 1,580 passed, 13 known environment failures and 1 environment-setting failure that passed on rerun, 4 skipped; frontend 126 passed; production build passed |
+
+### Model-agnostic extraction, privacy-first rendering
+
+The **New IPO** page has a model dropdown:
+
+| Option | Model | Use it for |
+|---|---|---|
+| **Amazon Bedrock** (default) | `qwen.qwen3-32b-v1:0`, `ap-south-1` (Mumbai) | Standard filings; about 2–3 minutes per run |
+| **OpenAI** | `gpt-5.5`, `reasoning=low` (`SAAKSHYA_OPENAI_MODEL`, `SAAKSHYA_OPENAI_REASONING`) | The high-accuracy option for complex or NBFC filings; about 7 minutes per run |
+
+- **Only public SEBI filings** (RHP, addenda, exchange sheets) ever reach an external model.
+  Confidential bank documents are hard-blocked from non-local models (3/3 checks pass on the
+  scorecard).
+- **IC Note rendering stays on Amazon Bedrock (`ap-south-1`), never OpenAI.** Choosing OpenAI changes
+  extraction only (`_stage_render` in `backend/saakshya/pipeline/new_ipo.py` maps `openai` to the
+  configured render provider, Bedrock), so the bank's internal sizing and underwriting verdict
+  never leave India and never touch OpenAI. `provider_status()` lists `openai` right after
+  `bedrock` (`backend/saakshya/api/routes_pipeline.py`); OpenAI needs `OPENAI_API_KEY` in the server
+  environment and shows as unavailable without it.
+
+### Deterministic first
+
+Rules and the LLM extract; deterministic gates decide what is trusted.
+
+- **0 LLM errors slipped into `usable` across all four models** benchmarked below. The one wrong
+  `usable` value on Tata Capital is a deterministic `rule:incorporation` date, not a model output.
+- **100% deterministic Excel formulas, 0 recalculation mismatches** on every case.
+- **Quote-on-page traceability:** the backend checks every cited quote against its page, and
+  the web IC note
+  shows the sources when **Show sources** is on.
+
+### Other extraction capabilities
+
+- **Peer Comparison table** (`Company | FV | EPS | P/E | RoNW | NAV`) taken from the RHP's *Basis for
+  Offer Price*, with an allowlisted InvestorGain fallback.
+- **Promoters from the cover page**, deterministic (`promoters_cover`).
+- **Strict, bank-allowlisted web enrichment** (`chittorgarh.com`, `investorgain.com`,
+  `nseindia.com` / `nseindia.in` only). Web values are provisional and tagged
+  `(tentative, web)`, `(web, unverified)` or `(est., unverified)`; they never overwrite an official
+  RHP fact and stay capped at `REVIEW`.
+
+### Benchmarks
+
+Current Tonbo accuracy: **98.7% (150/152)** and **96.9% (157/162)** on the expanded answer key.
+The answer keys are **AI-prepared and not human-verified**. The tables below are earlier benchmark runs, kept for reference. "Mandatory coverage" is usable plus review fields
+over the 193 catalog slots. Runtime is wall-clock.
+
+**Tonbo Imaging** (14 documents, 152 gold entries)
+
+| Metric | Earlier hosted `v6` (`qwen3-32b`) | Isolated run (`gpt-5.5`) |
+|---|---|---|
+| Extraction accuracy | **97.4% (148/152)** | 96.7% (147/152) |
+| Gate calibration (usable correct) | 100% (127/127) | 100% (125/125) |
+| Mandatory coverage | 85.5% (165/193) | 83.9% (162/193) |
+| Excel formulas / mismatches | 223 / 0 | 208 / 0 |
+| Cited quotes found on page | 153/153 | 150/150 |
+| Metrics agree with prospectus | 12/12 (4 REVIEW flagged) | 12/12 (0 REVIEW flagged) |
+| IC note sections populated | 14/15 | 15/15 |
+| Policy rules evaluated | 15/15 | 15/15 |
+| Extraction runtime | about 2.2 min (106 s extract + 25 s render) | 393 s extract |
+
+The two runs are within one field of each other: the whole gap is `financial.total_borrowings` for three
+periods, where GPT-5.5 cited page 397 for a table on page 396 and the page-quote gate correctly
+refused it.
+
+**Tata Capital, four-model benchmark** (14 documents, 175 gold entries: 131 present in the
+documents, 44 genuinely N/A or blank)
+
+| Model | Runtime | Accuracy | Financial (of 100) | Wrong, caught in REVIEW | LLM errors in `usable` |
+|---|---|---|---|---|---|
+| `qwen3-32b` | 172.2 s | 72.0% (126/175) | 70 | 25 | 0 |
+| `gpt-5.4` | 411.6 s | 84.0% (147/175) | 87 | 12 | 0 |
+| `gpt-5.5` | 438.2 s | 86.3% (151/175) | 89 | 10 | 0 |
+| `gpt-6.2-astra` | 415.8 s | **88.0% (154/175)** | **93** | 11 | 0 (9 missed) |
+
+On a clean manufacturing RHP like Tonbo the deterministic rules already carry most tables, so
+both providers sit near 97%. On an NBFC filing the stronger models are far ahead, which is why
+the dropdown offers both: the fast India-hosted default, and the accurate option.
+
 ## Why it is built this way
 
 The judging rubric (problem statement, §6) weights:
@@ -31,7 +141,7 @@ The judging rubric (problem statement, §6) weights:
 | Extraction accuracy | 20% | ≥ 95% of mandatory fields | Two extractors (rules + LLM), five verification gates ([ADR 0002](docs/adr/0002-five-gates-confidence.md)) |
 | Numerical accuracy | 20% | 100% | Decimal engine, live Excel formulas, independent recalculation ([ADR 0001](docs/adr/0001-deterministic-numbers-llm-reads-and-writes.md)) |
 | Source traceability | 15% | 100% of material facts | Every fact cites (document, page, quote); click-to-source highlight |
-| Policy compliance | 15% | all limits tested, breaches and uncertainty flagged | Policy as YAML with clause refs; any uncertainty gives MANUAL_REVIEW and a BLOCKED conclusion |
+| Policy compliance | 15% | all limits tested, breaches and uncertainty flagged | Policy as YAML with clause refs; each rule has its own status, and any uncertainty gives MANUAL_REVIEW |
 | Output completeness | 10% | ≥ 90% of note sections | 17-section note in the bank's layout; unsupported prose falls back visibly ([ADR 0006](docs/adr/0006-placeholders-only-narrative.md)) |
 | Productivity | 10% | ≥ 60% less drafting time | Full first draft from the pipeline; timed in the scorecard |
 | Usability and auditability | 10% | correct, approve, regenerate, version history | Append-only overrides, versioned outputs, diff, maker-checker, hash-chained audit ([ADR 0005](docs/adr/0005-append-only-audit-hash-chain.md)) |
@@ -71,7 +181,8 @@ analyse at your bid, write the outputs, score. Progress shows stage by stage; it
 30–60 minutes with the local `qwen2.5:7b`. It needs Ollama running on the host with that model
 pulled (Docker reaches it at `host.docker.internal:11434`; set `SAAKSHYA_OLLAMA_HOST` to change
 it), or a Gemini key in `SAAKSHYA_GEMINI_API_KEY` (only the public prospectus is ever sent to
-Gemini). A new case gets the same synthetic bank policy and exposure data as the demo cases,
+Gemini). On the hosted demo the dropdown also offers Amazon Bedrock and OpenAI (extraction only); see
+[AUreka Final Presentation](#aureka-final-presentation-what-is-live-now). A new case gets the same synthetic bank policy and exposure data as the demo cases,
 and has no answer key, so its accuracy row reads "no answer key". Instead of uploading the
 prospectus you can paste a link to it; the server fetches it under the same guardrails as
 "Add from a link" below (SEBI works; the exchanges usually refuse automated downloads).
@@ -90,16 +201,16 @@ stamped with its fetch time instead.
 
 ### Demo logins
 
-Synthetic, fictional users for the **local demo only** (`config/users.yaml` stores only scrypt
-hashes). The password is `<first name>-demo-pass`.
+Synthetic, fictional users (`config/users.yaml` stores only scrypt hashes). Obtain the sign-in
+details from the demo owner.
 
-| Username | Password | Role | Can |
-|---|---|---|---|
-| `asha.analyst` | `asha-demo-pass` | analyst | read, run, comment, submit |
-| `vikram.reviewer` | `vikram-demo-pass` | reviewer | + verify, correct, resolve conflicts, dismiss exceptions |
-| `meera.approver` | `meera-demo-pass` | approver | + approve or return a version (not one she helped make) |
-| `kabir.approver` | `kabir-demo-pass` | approver | same as meera; the second person for maker-checker |
-| `nina.viewer` | `nina-demo-pass` | viewer | read only; DCM-only values show "Masked – DCM-only" |
+| Username | Role | Can |
+|---|---|---|
+| `asha.analyst` | analyst | read, run, comment, submit |
+| `vikram.reviewer` | reviewer | + verify, correct, resolve conflicts, dismiss exceptions |
+| `meera.approver` | approver | + approve or return a version (not one she helped make) |
+| `kabir.approver` | approver | same as meera; the second person for maker-checker |
+| `nina.viewer` | viewer | read only; DCM-only values show "Masked – DCM-only" |
 
 ## Architecture
 
@@ -123,7 +234,7 @@ flowchart LR
     end
     RHP --> S1
     INT --> S1
-    LLM["LLM provider: replay / Ollama / Gemini, residency guard"] -.-> S4
+    LLM["LLM provider: replay / Ollama / Gemini / Bedrock / OpenAI (extraction only), residency guard"] -.-> S4
     LLM -.-> S9
     subgraph Review["Review loop (React workspace)"]
         R1["Check fact against highlighted page"] --> R2["Correct / verify / dismiss, with reason"]
@@ -142,7 +253,8 @@ notes: [docs/architecture.md](docs/architecture.md).
 
 ## Demo script
 
-[docs/demo-script.md](docs/demo-script.md): nine beats in about 7 minutes, each with the click
+[docs/demo-script.md](docs/demo-script.md): a [live demo](docs/demo-script.md#live-demo) for the
+hosted app, followed by the earlier local replay demo with nine beats in about 7 minutes, each with the click
 path, what appears on screen and a screenshot from [docs/demo-screens/](docs/demo-screens/).
 
 ## Results (honest)
@@ -150,14 +262,14 @@ path, what appears on screen and a screenshot from [docs/demo-screens/](docs/dem
 From `saakshya eval all` on both cases (provider `replay`, the recorded `qwen2.5:7b` run), and
 from [docs/bakeoff.md](docs/bakeoff.md).
 
-Both answer keys were hand-verified by the user on 2026-12-18 (four later Tonbo fields on
-2026-12-19), so extraction accuracy is scored against the 95% target and shows FAIL: recall
-is the honest weak side. The rewritten policy rules (v4.0) are unsigned until a person signs
+These are earlier results from the local replay demo. The answer keys are AI-prepared and not
+human-verified. Extraction accuracy is scored against the 95% target; in these earlier runs
+recall was the weak side. The rewritten policy rules (v4.0) are unsigned until a person signs
 them again, so conclusions are marked provisional.
 
 | Rubric | Item | Tonbo (mainboard) | Govindah (SME) |
 |---|---|---|---|
-| Extraction accuracy | Accuracy vs the verified answer key | scored on 152 Tonbo entries, FAIL if below 95% | 37.3% (22/59), FAIL |
+| Extraction accuracy | Accuracy vs the AI-prepared answer key | scored on 152 Tonbo entries, FAIL if below 95% | 37.3% (22/59), FAIL |
 | Extraction accuracy | Usable values that are wrong | **0** (99/99 usable correct) | **0** (4/4) |
 | Numerical accuracy | Working formulas recomputed independently | 144, 0 mismatches; masked 122, 0 | 32, 0 mismatches; masked 32, 0 |
 | Numerical accuracy | Metrics agree with the prospectus's own figure | 100% (10/10) | nothing to cross-check, INFO |
@@ -201,7 +313,7 @@ How to read it:
 - The Docker stack builds its scorecard with `--no-determinism` to start faster, so its dashboard
   lacks the last row; the rest matches.
 
-Model bake-off (Tonbo, verified gold): rules only 111/148; rules + `qwen2.5:7b` 116–118/148
+Earlier model comparison (Tonbo, AI-prepared answer key): rules only 111/148; rules + `qwen2.5:7b` 116–118/148
 (live run 1,707 s). Gemini: **not run**, no API key configured. Details in
 [docs/bakeoff.md](docs/bakeoff.md).
 
@@ -262,7 +374,7 @@ one. GitHub Actions runs the same steps as `scripts/ci.ps1` (`.github/workflows/
 | `backend/saakshya/ingest`, `parse`, `index` | Registration and checksums, PDF text and two-engine OCR, section map, BM25 page index |
 | `backend/saakshya/extract` | Rule extractors, table geometry, LLM extractor, gap hunt |
 | `backend/saakshya/verify` | The five gates and scoring |
-| `backend/saakshya/llm` | Provider interface, residency guard, Ollama, Gemini, record/replay |
+| `backend/saakshya/llm` | Provider interface, residency guard, Ollama, Gemini, Bedrock, OpenAI, record/replay |
 | `backend/saakshya/analyse` | Admissibility, fact resolution, conflicts, overrides, metric DSL, policy, exceptions |
 | `backend/saakshya/render` | IPO Working (xlsx + recalc check), IC Note (docx/pdf/json), narrative critic, reports |
 | `backend/saakshya/{auth,access,review,workflow,diff,audit}.py` | JWT login, tiers and masking, overrides and comments, maker-checker, version diff, audit chain |
@@ -274,13 +386,14 @@ one. GitHub Actions runs the same steps as `scripts/ci.ps1` (`.github/workflows/
 | `data/cases/tonbo`, `data/cases/govindah` | Public RHPs, synthetic policy and CME files, gold sets, acquisition logs |
 | `data/replay/` | Recorded model answers (public documents only) |
 | `docker/`, `docker-compose.yml`, `scripts/` | Demo stack, local CI and demo scripts |
-| `docs/` | Spec, plans, ADRs, architecture, demo script, bake-off, phase rulings |
+| `docs/` | Current features, live deployment, spec, plans, ADRs, architecture, demo script, bake-off, phase rulings |
 
 ## Limitations (read before judging)
 
-- **Small answer keys.** Both keys are hand-verified, but they are small: 152
-  entries for Tonbo, 59 for Govindah. Extraction accuracy is below the 95% target on both
-  (the scorecard says FAIL), while no wrong value has been marked usable on either.
+- **Small, AI-prepared answer keys.** The answer keys have not been human-verified and are
+  small: the baseline has 152 entries for Tonbo and 59 for Govindah; the expanded Tonbo key has
+  162. Current Tonbo results are above 95%, but the earlier local replay results were below it on
+  both cases.
 - **Tonbo evidence pack.** The anchor allocation letter (BSE), NSE's pre- and post-anchor
   security-parameter sheets, and the Financial Express and Jansatta price-band ads were added
   on 2026-12-18 (sources and hashes in `data/cases/tonbo/ACQUISITION.md`). The Crisil rating

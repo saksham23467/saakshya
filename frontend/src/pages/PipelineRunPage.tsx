@@ -131,7 +131,7 @@ export function PipelineRunPage() {
             <p className="text-sm text-slate">Pipeline run #{r.job_id}</p>
             <h1 className="font-heading text-[1.9rem] leading-tight text-ink">{r.issuer_name}</h1>
             <p className="mt-1 text-sm text-slate">
-              Case ID <span className="figure text-ink">{r.slug}</span>, model {r.provider === 'ollama' ? 'Ollama (local)' : r.provider === 'bedrock' ? 'Amazon Bedrock' : 'Gemini'},
+              Case ID <span className="figure text-ink">{r.slug}</span>, model {r.provider === 'ollama' ? 'Ollama (local)' : r.provider === 'bedrock' ? 'Amazon Bedrock' : r.provider === 'openai' ? 'OpenAI (GPT-5.5)' : 'Gemini'},
               bid <span className="figure text-ink">₹ {r.bid} crore</span>, started by {r.created_by}{' '}
               {istDateTime(r.created_at)}
             </p>

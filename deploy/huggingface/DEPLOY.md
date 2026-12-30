@@ -1,5 +1,10 @@
 # Deploy Saakshya to Hugging Face Spaces
 
+The primary live app is http://saakshya.3.111.245.172.nip.io on Amazon Lightsail; its deploy and
+rollback steps are in [docs/deployment.md](../../docs/deployment.md). Hugging Face Spaces is an
+alternative deployment. Configure Amazon Bedrock there to enable the IC note chatbot.
+
+
 Do this only after you approve the deploy and have a Hugging Face token with write access.
 Nothing in this folder pushes or creates a Space by itself.
 
@@ -68,5 +73,5 @@ Space restart without persistent storage will mint a new secret and sign everyon
 
 ## 4. Check the Space
 
-Open `https://<username>-saakshya.hf.space` and sign in as `meera.approver` /
-`meera-demo-pass`. `/api/health` should return `{"ok": true}`.
+Open `https://<username>-saakshya.hf.space` and sign in as `meera.approver` using the sign-in
+details from the demo owner. `/api/health` should return `{"ok": true}`.

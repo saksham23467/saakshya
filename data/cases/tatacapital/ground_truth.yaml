@@ -1,0 +1,2009 @@
+# Hand-verified answer key for Tata Capital Limited (tatacapital)
+# Verified directly against raw source filings (RHP, Price Band Ad, Anchor Intimation, NSE Parameters, Crisil Rating Rationale).
+case: tatacapital
+entries:
+- field_id: issuer.legal_name
+  value: Tata Capital Limited
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 3
+  quote: Subsequently, the name of our Company was changed to ‘Tata Capital Limited’
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issuer.cin
+  value: U65990MH1991PLC060670
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: 'Corporate Identity Number: U65990MH1991PLC060670'
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issuer.incorporation_date
+  value: '1991-03-08'
+  unit: date
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 3
+  quote: pursuant to the certificate of incorporation dated March 8, 1991
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issuer.registered_office
+  value: 11th Floor, Tower A, Peninsula Business Park, Ganpatrao Kadam Marg, Lower Parel, Mumbai 400 013, Maharashtra,
+    India
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 3
+  quote: 'Registered and Corporate Office: 11th Floor, Tower A, Peninsula Business Park, Ganpatrao Kadam Marg, Lower
+    Parel, Mumbai 400 013, Maharashtra, India'
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issuer.promoters
+  value: Tata Sons Private Limited
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: 'THE PROMOTER OF OUR COMPANY: TATA SONS PRIVATE LIMITED'
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issuer.industry
+  value: diversified NBFC
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 150
+  quote: According to the CRISIL Report, we are the third largest diversified NBFC in India
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issuer.business_description
+  value: We offer a comprehensive suite of 25+ lending products catering to the financial requirements of a wide
+    range of customer base comprising salaried and self-employed individuals, entrepreneurs, small and medium enterprises
+    and corporates
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 150
+  quote: We offer a comprehensive suite of 25+ lending products catering to the financial requirements of a wide
+    range of customer base comprising salaried and self-employed individuals, entrepreneurs, small and medium enterprises
+    and corporates.
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issuer.listing_exchanges
+  value: BSE and NSE
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 3
+  quote: Our Company has received ‘in-principle’ approvals from BSE and NSE for the listing of the Equity Shares
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issuer.promoter_group_holding_pre_issue
+  value: '95.6'
+  unit: percent
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 132
+  quote: Promoter and Promoter Group 8 3,855,554, 447 0 0 3,855,554,44 7 95.6
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issuer.promoter_group_holding_post_issue
+  value: null
+  unit: percent
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: RHP pp.22-23 leave post-Offer shareholding percentages as [●] pending Prospectus; price_band_ad p.3 lists
+    individual shareholders without a combined Promoter & Promoter Group total
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issuer.employee_count
+  value: '28813'
+  unit: count
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 153
+  quote: Number of Employees (2) Number 28,813 28,079 29,397 19,250 14,490
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.issue_type
+  value: Fresh Issue and Offer for Sale
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: Fresh Issue and Offer for Sale
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.price_band_lower
+  value: '310'
+  unit: INR_per_share
+  period: null
+  doc_type: price_band_ad
+  scale: none
+  page: 1
+  quote: 'PRICE BAND: `310 TO `326 PER EQUITY SHARE OF FACE VALUE OF `10 EACH.'
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.price_band_upper
+  value: '326'
+  unit: INR_per_share
+  period: null
+  doc_type: price_band_ad
+  scale: none
+  page: 1
+  quote: 'PRICE BAND: `310 TO `326 PER EQUITY SHARE OF FACE VALUE OF `10 EACH.'
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.face_value
+  value: '10'
+  unit: INR_per_share
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: equity shares of face value of ₹10 each
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.bid_lot
+  value: '46'
+  unit: shares
+  period: null
+  doc_type: price_band_ad
+  scale: none
+  page: 1
+  quote: BIDS CAN BE MADE FOR A MINIMUM OF 46 EQUITY SHARES
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.total_issue_shares
+  value: '475824280'
+  unit: shares
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: Up to 475,824,280 Equity Shares of face value of ₹10 each
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.total_issue_size_at_upper
+  value: null
+  unit: INR_crore
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: RHP p.1 and p.102 leave total Offer size in ₹ as [●] pending Price Band finalisation; catalog restricts
+    doc_type to rhp
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.fresh_issue_size
+  value: null
+  unit: INR_crore
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: RHP p.1 and p.102 leave Fresh Issue amount in ₹ as [●] pending Price Band finalisation; catalog restricts
+    doc_type to rhp
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.fresh_issue_shares
+  value: '210000000'
+  unit: shares
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: Up to 210,000,000 equity shares of face value of ₹10 each
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.ofs_size
+  value: null
+  unit: INR_crore
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: RHP p.1 and p.102 leave Offer for Sale amount in ₹ as [●] pending Price Band finalisation; catalog restricts
+    doc_type to rhp
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.ofs_shares
+  value: '265824280'
+  unit: shares
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: Up to 265,824,280 Equity Shares of face value of ₹10 each
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.employee_reservation
+  value: '1200000'
+  unit: shares
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 102
+  quote: Employee Reservation Portion(3) Up to 1,200,000 Equity Shares of face value of ₹10 each
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.employee_discount
+  value: null
+  unit: INR_per_share
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: No employee discount is offered in the Tata Capital IPO (RHP p.102 and p.760 disclose only the 1,200,000-share
+    Employee Reservation Portion)
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.qib_reservation_pct
+  value: '50'
+  unit: percent
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 760
+  quote: Not more than 50% of the Net Offer shall be
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.nii_reservation_pct
+  value: '15'
+  unit: percent
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 762
+  quote: Further, not less than 15% of the Net Offer shall be available for allocation to NIBs
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.retail_reservation_pct
+  value: '35'
+  unit: percent
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 762
+  quote: and not less than 35% of the Net Offer shall be available for allocation to RIBs
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.bid_open_date
+  value: '2025-10-06'
+  unit: date
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 756
+  quote: BID/OFFER OPENS ON Monday, October 6, 2025
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.bid_close_date
+  value: '2025-10-08'
+  unit: date
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 756
+  quote: BID/OFFER CLOSES ON Wednesday, October 8, 2025
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.anchor_bid_date
+  value: '2025-10-03'
+  unit: date
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 2
+  quote: ANCHOR INVESTOR BIDDING DATE(1) Friday, October 3, 2025
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.allotment_date
+  value: '2025-10-09'
+  unit: date
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 756
+  quote: Finalisation of Basis of Allotment with the Designated Stock Exchange On or about Thursday, October 9,
+    2025
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.listing_date
+  value: '2025-10-13'
+  unit: date
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 756
+  quote: Commencement of trading of the Equity Shares on the Stock Exchanges On or about Monday, October 13, 2025
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.brlms
+  value: Kotak, Axis, BNPP, Citi, HDFC, HSBC, I-Sec, IIFL, J.P. Morgan and SBICAPS
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 10
+  quote: The book running lead managers to the Offer, namely, Kotak, Axis, BNPP, Citi, HDFC, HSBC, I-Sec, IIFL,
+    J.P. Morgan and SBICAPS
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.registrar
+  value: MUFG Intime India Private Limited
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 112
+  quote: Registrar to the Offer MUFG Intime India Private Limited (formerly Link Intime India Private Limited)
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.pre_issue_share_capital
+  value: '4034869037'
+  unit: shares
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 119
+  quote: 4,034,869,037 Equity Shares of face value of ₹10 each 40,348,690,370
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.post_issue_share_capital
+  value: null
+  unit: shares
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: RHP p.102 and p.119 leave post-Offer Equity Shares as [●] to be updated at Prospectus stage
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.pre_issue_share_capital_value
+  value: '4034.869037'
+  unit: INR_crore
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 119
+  quote: 4,034,869,037 Equity Shares of face value of ₹10 each 40,348,690,370
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.post_issue_share_capital_value
+  value: null
+  unit: INR_crore
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: RHP p.119 leaves post-Offer share capital nominal value as [●]
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.market_capitalisation_at_upper
+  value: null
+  unit: INR_crore
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: Market capitalisation at upper price band is not stated in RHP, price band ad, or NSE security parameters
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.minimum_subscription
+  value: '90'
+  unit: percent
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 758
+  quote: does not achieve the minimum subscription of 90% of the Fresh Issue
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.sme_market_maker
+  value: null
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: Mainboard IPO on BSE and NSE; SME market maker does not apply
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: issue.max_bid_qty_qib
+  value: '332236978'
+  unit: shares
+  period: null
+  doc_type: exchange_filing
+  scale: none
+  page: 2
+  quote: QIB 332,236,978 Equity Shares
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+  doc_path: public/nse_post_anchor_parameters.pdf
+- field_id: valuation.industry_pe_highest
+  value: '37.8'
+  unit: ratio
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 152
+  quote: 'Industry Peer Group P/E ratio: Particulars P/E Ratio Highest 37.8'
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: valuation.industry_pe_lowest
+  value: '12.1'
+  unit: ratio
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 152
+  quote: Highest 37.8 Lowest 12.1
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: valuation.industry_pe_average
+  value: '26.6'
+  unit: ratio
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 152
+  quote: Lowest 12.1 Average 26.6
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: valuation.issuer_pe_basic_at_upper_band
+  value: null
+  unit: ratio
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: RHP p.152 leaves P/E at Cap Price as [●] pending Price Band finalisation; catalog restricts doc_type to
+    rhp
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: valuation.issuer_pe_diluted_at_upper_band
+  value: null
+  unit: ratio
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: RHP p.152 leaves P/E at Cap Price as [●] pending Price Band finalisation; catalog restricts doc_type to
+    rhp
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: valuation.issuer_pe_basic_at_lower_band
+  value: null
+  unit: ratio
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: RHP p.152 leaves P/E at Floor Price as [●] pending Price Band finalisation; catalog restricts doc_type
+    to rhp
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: valuation.issuer_pe_diluted_at_lower_band
+  value: null
+  unit: ratio
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: RHP p.152 leaves P/E at Floor Price as [●] pending Price Band finalisation; catalog restricts doc_type
+    to rhp
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: objects.total_proceeds_utilisation
+  value: null
+  unit: INR_crore
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: RHP p.144 leaves Gross Proceeds and Net Proceeds of the Fresh Issue as [●] pending Offer Price finalisation
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: objects.debt_repayment_amount
+  value: null
+  unit: INR_crore
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: not_applicable
+  reason: Fresh Issue Net Proceeds are exclusively for augmenting Tier-I capital base to meet future capital requirements
+    including onward lending (RHP p.144); no debt repayment object
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: objects.capex_amount
+  value: null
+  unit: INR_crore
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: not_applicable
+  reason: Fresh Issue Net Proceeds are exclusively for augmenting Tier-I capital base (RHP p.144); no capex object
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: objects.working_capital_amount
+  value: null
+  unit: INR_crore
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: not_applicable
+  reason: Fresh Issue Net Proceeds are exclusively for augmenting Tier-I capital base (RHP p.144); no working capital
+    object
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: objects.general_corporate_purposes
+  value: null
+  unit: INR_crore
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: not_applicable
+  reason: Fresh Issue Net Proceeds are exclusively for augmenting Tier-I capital base (RHP p.144); no separate General
+    Corporate Purposes object
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: objects.issue_expenses
+  value: null
+  unit: INR_crore
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: RHP p.144 leaves Fresh Issue expenses as [●] pending Offer Price finalisation
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: risk.outstanding_litigation_count
+  value: null
+  unit: count
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: RHP p.27 lists litigation counts separately by entity and category with overlapping criminal matters against
+    Company and KMP/officers, and states no single combined grand total
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: risk.litigation_amount
+  value: null
+  unit: INR_crore
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: RHP p.27 lists quantifiable litigation amounts separately by entity without a single combined grand total
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: anchor.anchor_portion_shares
+  value: '142387284'
+  unit: shares
+  period: null
+  doc_type: anchor_filing
+  scale: none
+  page: 1
+  quote: has finalized allocation of 14,23,87,284 Equity Shares, to Anchor Investors
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: anchor.anchor_price
+  value: '326'
+  unit: INR_per_share
+  period: null
+  doc_type: anchor_filing
+  scale: none
+  page: 1
+  quote: at Anchor Investor Allocation Price of ₹ 326 per Equity Share
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: anchor.anchor_amount
+  value: '4641.8254584'
+  unit: INR_crore
+  period: null
+  doc_type: anchor_filing
+  scale: none
+  page: 8
+  quote: TOTAL 14,23,87,284 46,41,82,54,584
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: anchor.anchor_investor_count
+  value: '135'
+  unit: count
+  period: null
+  doc_type: anchor_filing
+  scale: none
+  page: 8
+  quote: 135 VIRIDIAN ASIA OPPORTUNITIES MASTER FUND
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: anchor.anchor_mf_share
+  value: '35.55'
+  unit: percent
+  period: null
+  doc_type: anchor_filing
+  scale: none
+  page: 8
+  quote: (i.e., 35.55% of the total allocation to Anchor Investors)
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: anchor.anchor_mf_count
+  value: '18'
+  unit: count
+  period: null
+  doc_type: anchor_filing
+  scale: none
+  page: 8
+  quote: were allocated to 18 domestic mutual funds
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: anchor.anchor_mf_scheme_count
+  value: '59'
+  unit: count
+  period: null
+  doc_type: anchor_filing
+  scale: none
+  page: 8
+  quote: which have applied through a total of 59 schemes
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: anchor.anchor_top5_amount
+  value: null
+  unit: INR_crore
+  period: null
+  doc_type: anchor_filing
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: Anchor intimation lists all 135 investors individually without stating a top-5 subtotal
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: anchor.lock_in_50pct_date
+  value: null
+  unit: date
+  period: null
+  doc_type: anchor_filing
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: Anchor intimation does not state explicit lock-in expiry dates
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: anchor.lock_in_remaining_date
+  value: null
+  unit: date
+  period: null
+  doc_type: anchor_filing
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: Anchor intimation does not state explicit lock-in expiry dates
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: rating.rating
+  value: AAA
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 151
+  quote: We are rated “AAA with stable outlook” from each of CRISIL, ICRA, CARE and India Ratings
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: rating.rating_agency
+  value: Crisil Ratings Limited
+  unit: text
+  period: null
+  doc_type: rating_rationale
+  scale: none
+  page: 1
+  quote: None of the Directors on Crisil Ratings Limited’s Board are members of rating committee
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+  doc_path: public/rating_rationale_crisil.pdf
+- field_id: rating.rating_outlook
+  value: Stable
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 151
+  quote: We are rated “AAA with stable outlook” from each of CRISIL, ICRA, CARE and India Ratings
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: rating.rating_date
+  value: '2025-05-19'
+  unit: date
+  period: null
+  doc_type: rating_rationale
+  scale: none
+  page: 1
+  quote: Rating Rationale May 19, 2025 | Mumbai Tata Capital Limited
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+  doc_path: public/rating_rationale_crisil.pdf
+- field_id: financial.revenue_from_operations
+  value: '7664.81'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Total revenue from operations 76,648.1 65,462.8 283,127.4 181,748.2 136,288.5
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.revenue_from_operations
+  value: '28312.74'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Total revenue from operations 76,648.1 65,462.8 283,127.4 181,748.2 136,288.5
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.revenue_from_operations
+  value: '18174.82'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Total revenue from operations 76,648.1 65,462.8 283,127.4 181,748.2 136,288.5
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.revenue_from_operations
+  value: '13628.85'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Total revenue from operations 76,648.1 65,462.8 283,127.4 181,748.2 136,288.5
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_income
+  value: '7691.65'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Total income (I + II) 76,916.5 65,574.0 283,698.7 181,983.8 136,374.9
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_income
+  value: '28369.87'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Total income (I + II) 76,916.5 65,574.0 283,698.7 181,983.8 136,374.9
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_income
+  value: '18198.38'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Total income (I + II) 76,916.5 65,574.0 283,698.7 181,983.8 136,374.9
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_income
+  value: '13637.49'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Total income (I + II) 76,916.5 65,574.0 283,698.7 181,983.8 136,374.9
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.ebitda
+  value: '5565.86'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 621
+  quote: EBITDA (₹ in million) 55,658.6 42,726.3 203,382.2 142,477.6 107,632.2
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.ebitda
+  value: '20338.22'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 621
+  quote: EBITDA (₹ in million) 55,658.6 42,726.3 203,382.2 142,477.6 107,632.2
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.ebitda
+  value: '14247.76'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 621
+  quote: EBITDA (₹ in million) 55,658.6 42,726.3 203,382.2 142,477.6 107,632.2
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.ebitda
+  value: '10763.22'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 621
+  quote: EBITDA (₹ in million) 55,658.6 42,726.3 203,382.2 142,477.6 107,632.2
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.pat
+  value: '989.89'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 23
+  quote: Profit After Tax(i) 9,898.9 4,616.6 36,646.6 31,502.1 30,292.0
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.pat
+  value: '3664.66'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 23
+  quote: Profit After Tax(i) 9,898.9 4,616.6 36,646.6 31,502.1 30,292.0
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.pat
+  value: '3150.21'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 23
+  quote: Profit After Tax(i) 9,898.9 4,616.6 36,646.6 31,502.1 30,292.0
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.pat
+  value: '3029.2'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 23
+  quote: Profit After Tax(i) 9,898.9 4,616.6 36,646.6 31,502.1 30,292.0
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_expenses
+  value: '6308.91'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Total expenses 63,089.1 59,127.5 234,487.3 137,947.8 98,476.3
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_expenses
+  value: '23448.73'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Total expenses 63,089.1 59,127.5 234,487.3 137,947.8 98,476.3
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_expenses
+  value: '13794.78'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Total expenses 63,089.1 59,127.5 234,487.3 137,947.8 98,476.3
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_expenses
+  value: '9847.63'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Total expenses 63,089.1 59,127.5 234,487.3 137,947.8 98,476.3
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.finance_costs
+  value: '4065.62'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Finance costs 40,656.2 35,411.6 150,296.4 95,682.3 66,006.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.finance_costs
+  value: '15029.64'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Finance costs 40,656.2 35,411.6 150,296.4 95,682.3 66,006.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.finance_costs
+  value: '9568.23'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Finance costs 40,656.2 35,411.6 150,296.4 95,682.3 66,006.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.finance_costs
+  value: '6600.64'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Finance costs 40,656.2 35,411.6 150,296.4 95,682.3 66,006.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.depreciation
+  value: '118.05'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Depreciation, amortisation and impairment 1,180.5 898.4 3,900.2 2,875.0 2,260.2
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.depreciation
+  value: '390.02'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Depreciation, amortisation and impairment 1,180.5 898.4 3,900.2 2,875.0 2,260.2
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.depreciation
+  value: '287.5'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Depreciation, amortisation and impairment 1,180.5 898.4 3,900.2 2,875.0 2,260.2
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.depreciation
+  value: '226.02'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 106
+  quote: Depreciation, amortisation and impairment 1,180.5 898.4 3,900.2 2,875.0 2,260.2
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.net_worth
+  value: '32761.73'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 23
+  quote: Net Worth(iv) 327,617.3 288,390.0 325,878.2 235,401.9 179,590.6
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.net_worth
+  value: '32587.82'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 23
+  quote: Net Worth(iv) 327,617.3 288,390.0 325,878.2 235,401.9 179,590.6
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.net_worth
+  value: '23540.19'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 23
+  quote: Net Worth(iv) 327,617.3 288,390.0 325,878.2 235,401.9 179,590.6
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.net_worth
+  value: '17959.06'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 23
+  quote: Net Worth(iv) 327,617.3 288,390.0 325,878.2 235,401.9 179,590.6
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_assets
+  value: '252254.28'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: Total assets 2,522,542.8 2,187,374.4 2,484,650.1 1,766,939.8 1,356,261.0
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_assets
+  value: '248465.01'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: Total assets 2,522,542.8 2,187,374.4 2,484,650.1 1,766,939.8 1,356,261.0
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_assets
+  value: '176693.98'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: Total assets 2,522,542.8 2,187,374.4 2,484,650.1 1,766,939.8 1,356,261.0
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_assets
+  value: '135626.1'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: Total assets 2,522,542.8 2,187,374.4 2,484,650.1 1,766,939.8 1,356,261.0
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_borrowings
+  value: '211851.6'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 23
+  quote: Total Borrowings(iii) 2,118,516.0 1,831,666.3 2,084,149.3 1,481,852.9 1,133,359.1
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_borrowings
+  value: '208414.93'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 23
+  quote: Total Borrowings(iii) 2,118,516.0 1,831,666.3 2,084,149.3 1,481,852.9 1,133,359.1
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_borrowings
+  value: '148185.29'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 23
+  quote: Total Borrowings(iii) 2,118,516.0 1,831,666.3 2,084,149.3 1,481,852.9 1,133,359.1
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.total_borrowings
+  value: '113335.91'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 23
+  quote: Total Borrowings(iii) 2,118,516.0 1,831,666.3 2,084,149.3 1,481,852.9 1,133,359.1
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.cash_and_equivalents
+  value: '6048.43'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: Cash and cash equivalents 60,484.3 63,382.5 94,782.0 67,711.6 30,588.8
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.cash_and_equivalents
+  value: '9478.2'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: Cash and cash equivalents 60,484.3 63,382.5 94,782.0 67,711.6 30,588.8
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.cash_and_equivalents
+  value: '6771.16'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: Cash and cash equivalents 60,484.3 63,382.5 94,782.0 67,711.6 30,588.8
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.cash_and_equivalents
+  value: '3058.88'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: Cash and cash equivalents 60,484.3 63,382.5 94,782.0 67,711.6 30,588.8
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.cash_from_operations
+  value: '-4879.98'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: NET CASH USED IN FROM OPERATING ACTIVITIES (48,799.8) (75,194.3) (298,724.8) (379,985.4) (231,896.0)
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.cash_from_operations
+  value: '-29872.48'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: NET CASH USED IN FROM OPERATING ACTIVITIES (48,799.8) (75,194.3) (298,724.8) (379,985.4) (231,896.0)
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.cash_from_operations
+  value: '-37998.54'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: NET CASH USED IN FROM OPERATING ACTIVITIES (48,799.8) (75,194.3) (298,724.8) (379,985.4) (231,896.0)
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.cash_from_operations
+  value: '-23189.6'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: NET CASH USED IN FROM OPERATING ACTIVITIES (48,799.8) (75,194.3) (298,724.8) (379,985.4) (231,896.0)
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.eps_basic
+  value: '2.5'
+  unit: INR_per_share
+  period: Q1FY2026
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Basic Earnings Per Equity Share (in ₹) 2.5* 1.2* 9.3 8.6 8.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.eps_basic
+  value: '9.3'
+  unit: INR_per_share
+  period: FY2025
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Basic Earnings Per Equity Share (in ₹) 2.5* 1.2* 9.3 8.6 8.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.eps_basic
+  value: '8.6'
+  unit: INR_per_share
+  period: FY2024
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Basic Earnings Per Equity Share (in ₹) 2.5* 1.2* 9.3 8.6 8.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.eps_basic
+  value: '8.4'
+  unit: INR_per_share
+  period: FY2023
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Basic Earnings Per Equity Share (in ₹) 2.5* 1.2* 9.3 8.6 8.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.eps_diluted
+  value: '2.5'
+  unit: INR_per_share
+  period: Q1FY2026
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Diluted Earnings Per Equity Share (in ₹) 2.5* 1.2* 9.3 8.6 8.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.eps_diluted
+  value: '9.3'
+  unit: INR_per_share
+  period: FY2025
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Diluted Earnings Per Equity Share (in ₹) 2.5* 1.2* 9.3 8.6 8.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.eps_diluted
+  value: '8.6'
+  unit: INR_per_share
+  period: FY2024
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Diluted Earnings Per Equity Share (in ₹) 2.5* 1.2* 9.3 8.6 8.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.eps_diluted
+  value: '8.4'
+  unit: INR_per_share
+  period: FY2023
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Diluted Earnings Per Equity Share (in ₹) 2.5* 1.2* 9.3 8.6 8.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.ronw
+  value: '3.0'
+  unit: percent
+  period: Q1FY2026
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Return on Net Worth (%) 3.0% 1.6% 11.2% 13.4% 16.9%
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.ronw
+  value: '11.2'
+  unit: percent
+  period: FY2025
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Return on Net Worth (%) 3.0% 1.6% 11.2% 13.4% 16.9%
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.ronw
+  value: '13.4'
+  unit: percent
+  period: FY2024
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Return on Net Worth (%) 3.0% 1.6% 11.2% 13.4% 16.9%
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.ronw
+  value: '16.9'
+  unit: percent
+  period: FY2023
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Return on Net Worth (%) 3.0% 1.6% 11.2% 13.4% 16.9%
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.nav_per_share
+  value: '82.0'
+  unit: INR_per_share
+  period: Q1FY2026
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Net Asset Value per Equity Share (in ₹) 82.0 69.6 79.5 63.2 49.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.nav_per_share
+  value: '79.5'
+  unit: INR_per_share
+  period: FY2025
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Net Asset Value per Equity Share (in ₹) 82.0 69.6 79.5 63.2 49.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.nav_per_share
+  value: '63.2'
+  unit: INR_per_share
+  period: FY2024
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Net Asset Value per Equity Share (in ₹) 82.0 69.6 79.5 63.2 49.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.nav_per_share
+  value: '49.4'
+  unit: INR_per_share
+  period: FY2023
+  doc_type: rhp
+  scale: none
+  page: 621
+  quote: Net Asset Value per Equity Share (in ₹) 82.0 69.6 79.5 63.2 49.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.debt_equity
+  value: '6.5'
+  unit: ratio
+  period: Q1FY2026
+  doc_type: rhp
+  scale: none
+  page: 153
+  quote: Total Borrowings to Total Equity (36) No. of times 6.5 6.8 6.6 6.3 6.5
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.debt_equity
+  value: '6.6'
+  unit: ratio
+  period: FY2025
+  doc_type: rhp
+  scale: none
+  page: 153
+  quote: Total Borrowings to Total Equity (36) No. of times 6.5 6.8 6.6 6.3 6.5
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.debt_equity
+  value: '6.3'
+  unit: ratio
+  period: FY2024
+  doc_type: rhp
+  scale: none
+  page: 153
+  quote: Total Borrowings to Total Equity (36) No. of times 6.5 6.8 6.6 6.3 6.5
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.debt_equity
+  value: '6.5'
+  unit: ratio
+  period: FY2023
+  doc_type: rhp
+  scale: none
+  page: 153
+  quote: Total Borrowings to Total Equity (36) No. of times 6.5 6.8 6.6 6.3 6.5
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.contingent_liabilities
+  value: '788.92'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 70
+  quote: Our contingent liabilities as per Ind AS 37 derived from our Restated Consolidated Financial Information
+    were ₹7,889.2 million, ₹6,798.1 million, ₹6,793.0 million, ₹7,375.0 million and ₹7,990.1 million, as at June
+    30, 2025, June 30, 2024, March 31, 2025, March 31, 2024 and March 31, 2023, respectively.
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.contingent_liabilities
+  value: '679.3'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 70
+  quote: Our contingent liabilities as per Ind AS 37 derived from our Restated Consolidated Financial Information
+    were ₹7,889.2 million, ₹6,798.1 million, ₹6,793.0 million, ₹7,375.0 million and ₹7,990.1 million, as at June
+    30, 2025, June 30, 2024, March 31, 2025, March 31, 2024 and March 31, 2023, respectively.
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.contingent_liabilities
+  value: '737.5'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 70
+  quote: Our contingent liabilities as per Ind AS 37 derived from our Restated Consolidated Financial Information
+    were ₹7,889.2 million, ₹6,798.1 million, ₹6,793.0 million, ₹7,375.0 million and ₹7,990.1 million, as at June
+    30, 2025, June 30, 2024, March 31, 2025, March 31, 2024 and March 31, 2023, respectively.
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.contingent_liabilities
+  value: '799.01'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 70
+  quote: Our contingent liabilities as per Ind AS 37 derived from our Restated Consolidated Financial Information
+    were ₹7,889.2 million, ₹6,798.1 million, ₹6,793.0 million, ₹7,375.0 million and ₹7,990.1 million, as at June
+    30, 2025, June 30, 2024, March 31, 2025, March 31, 2024 and March 31, 2023, respectively.
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.reserves_and_surplus
+  value: '28434.45'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: Other equity 284,344.5 191,981.5 234,586.1 197,140.8 137,611.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.reserves_and_surplus
+  value: '23458.61'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: Other equity 284,344.5 191,981.5 234,586.1 197,140.8 137,611.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.reserves_and_surplus
+  value: '19714.08'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: Other equity 284,344.5 191,981.5 234,586.1 197,140.8 137,611.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.reserves_and_surplus
+  value: '13761.14'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: Other equity 284,344.5 191,981.5 234,586.1 197,140.8 137,611.4
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.trade_receivables
+  value: '116.37'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: (i) Trade receivables 1,163.7 1,947.9 966.4 1,407.0 902.3
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.trade_receivables
+  value: '96.64'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: (i) Trade receivables 1,163.7 1,947.9 966.4 1,407.0 902.3
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.trade_receivables
+  value: '140.7'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: (i) Trade receivables 1,163.7 1,947.9 966.4 1,407.0 902.3
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.trade_receivables
+  value: '90.23'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 105
+  quote: (i) Trade receivables 1,163.7 1,947.9 966.4 1,407.0 902.3
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.capex
+  value: '-552.26'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: Purchase of property, plant and equipment (including capital advances) (5,522.6) (2,947.8) (10,222.4) (6,979.3)
+    (2,079.9)
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.capex
+  value: '-1022.24'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: Purchase of property, plant and equipment (including capital advances) (5,522.6) (2,947.8) (10,222.4) (6,979.3)
+    (2,079.9)
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.capex
+  value: '-697.93'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: Purchase of property, plant and equipment (including capital advances) (5,522.6) (2,947.8) (10,222.4) (6,979.3)
+    (2,079.9)
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.capex
+  value: '-207.99'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: Purchase of property, plant and equipment (including capital advances) (5,522.6) (2,947.8) (10,222.4) (6,979.3)
+    (2,079.9)
+  expected_status: found
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.ebitda_margin
+  value: null
+  unit: percent
+  period: Q1FY2026
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC RHP does not disclose EBITDA margin %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.pat_margin
+  value: null
+  unit: percent
+  period: Q1FY2026
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC RHP does not disclose PAT margin %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.roce
+  value: null
+  unit: percent
+  period: Q1FY2026
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC RHP does not disclose ROCE %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.inventories
+  value: null
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC balance sheet under Ind AS Schedule III Division III has no Inventories line item
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: risk.top_customer_concentration
+  value: null
+  unit: percent
+  period: Q1FY2026
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: Granular retail/SME NBFC (7.3M customers); RHP does not disclose top-10 customer concentration %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.ebitda_margin
+  value: null
+  unit: percent
+  period: FY2025
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC RHP does not disclose EBITDA margin %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.pat_margin
+  value: null
+  unit: percent
+  period: FY2025
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC RHP does not disclose PAT margin %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.roce
+  value: null
+  unit: percent
+  period: FY2025
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC RHP does not disclose ROCE %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.inventories
+  value: null
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC balance sheet under Ind AS Schedule III Division III has no Inventories line item
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: risk.top_customer_concentration
+  value: null
+  unit: percent
+  period: FY2025
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: Granular retail/SME NBFC (7.3M customers); RHP does not disclose top-10 customer concentration %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.ebitda_margin
+  value: null
+  unit: percent
+  period: FY2024
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC RHP does not disclose EBITDA margin %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.pat_margin
+  value: null
+  unit: percent
+  period: FY2024
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC RHP does not disclose PAT margin %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.roce
+  value: null
+  unit: percent
+  period: FY2024
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC RHP does not disclose ROCE %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.inventories
+  value: null
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC balance sheet under Ind AS Schedule III Division III has no Inventories line item
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: risk.top_customer_concentration
+  value: null
+  unit: percent
+  period: FY2024
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: Granular retail/SME NBFC (7.3M customers); RHP does not disclose top-10 customer concentration %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.ebitda_margin
+  value: null
+  unit: percent
+  period: FY2023
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC RHP does not disclose EBITDA margin %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.pat_margin
+  value: null
+  unit: percent
+  period: FY2023
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC RHP does not disclose PAT margin %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.roce
+  value: null
+  unit: percent
+  period: FY2023
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC RHP does not disclose ROCE %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: financial.inventories
+  value: null
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: NBFC balance sheet under Ind AS Schedule III Division III has no Inventories line item
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'
+- field_id: risk.top_customer_concentration
+  value: null
+  unit: percent
+  period: FY2023
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: missing
+  reason: Granular retail/SME NBFC (7.3M customers); RHP does not disclose top-10 customer concentration %
+  verified_by: grok-bot-verified
+  verified_at: '2026-12-21'

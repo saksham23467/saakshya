@@ -16,6 +16,7 @@ from saakshya.extract.rules import (
     restated_summary,
     the_offer,
 )
+from saakshya.extract import peers as P
 from saakshya.models import Case, Document, Page, SectionSpan
 from saakshya.verify.gates import quote_on_page, value_in_quote
 from tests.fixtures.tables import make_page, right
@@ -383,8 +384,12 @@ def test_registry():
         "business_profile",
         "period_rows",
         "offer_facts",
+        "promoters_cover",
         "rating_rationale",
         "borrowings_v2",
+        "market_web",
+        "peers_rhp",
+        "nbfc_borrowings",
     }
 
 
@@ -495,7 +500,9 @@ def test_real_tonbo_rule_candidates_match_gold(tmp_path):
         assert mismatched == []
         assert against_status == []
         # Selling shareholders are read from the cover, but that span is not in the verified key.
-        assert [row for row in no_gold if row[0] != "issue.selling_shareholders"] == []
+        # The peer comparison fields (peers_rhp) have no entry in the verified key yet either.
+        not_in_gold = {"issue.selling_shareholders", *P.PEER_FIELDS}
+        assert [row for row in no_gold if row[0] not in not_in_gold] == []
         assert len(matched) >= 80
     finally:
         s.close()
@@ -632,3 +639,102 @@ def test_price_range_ignores_the_rhp_placeholder_and_a_reversed_range(session, c
     odd = _doc(session, case, [_lines(["Price Range Rs. 700 to Rs. 665 per Equity Share"])],
                doc_type=DocType.exchange_filing)  # fmt: skip
     assert price_range(session, case.id, odd, catalog=CATALOG) == []
+
+
+# --- promoters_cover -----------------------------------------------------------------------------
+
+
+def _promoters(session, case, pages, **kw):
+    from saakshya.extract.rules import promoters_cover
+
+    d = _doc(session, case, pages, **kw)
+    return d, promoters_cover(session, case.id, d, catalog=CATALOG)
+
+
+def _gates_1_to_3(session, c):
+    from saakshya.verify.score import evaluate
+
+    page = session.scalar(
+        select(Page).where(Page.document_id == c.document_id, Page.page_no == c.page_no)
+    )
+    return evaluate(c, page, CATALOG.get(c.field_id), [], [])
+
+
+def test_promoters_cover_reads_the_cover_line_and_passes_all_gates(session, case):
+    from saakshya.verify.score import classify
+
+    page = _lines([
+        "OUR PROMOTERS: ANKIT KUMAR, ARVIND KONDANGI LAKSHMIKUMAR AND CECILIA D'SOUZA",
+        "DETAILS OF THE OFFER TO PUBLIC",
+        "TYPE",
+    ])
+    _, got = _promoters(session, case, [page])
+    assert len(got) == 1
+    c = got[0]
+    assert c.field_id == "issuer.promoters" and c.page_no == 1
+    assert c.value == "Ankit Kumar, Arvind Kondangi Lakshmikumar and Cecilia D'Souza"
+    assert c.quote == "OUR PROMOTERS: ANKIT KUMAR, ARVIND KONDANGI LAKSHMIKUMAR AND CECILIA D'SOUZA"
+    _check_evidence(session, got)
+    results = _gates_1_to_3(session, c)
+    assert all(r.passed for r in results), [(r.gate, r.result, r.detail) for r in results]
+    assert classify(results) == "usable"
+
+
+def test_promoters_cover_joins_a_wrapped_line_and_stops_at_the_next_heading(session, case):
+    page = _lines([
+        "OUR PROMOTER - MR. RAHUL SHARMA,",
+        "DR. MEERA IYER AND VINIMAYA ADVISORY LLP",
+        "INITIAL PUBLIC OFFER OF UP TO 12,174,046 EQUITY SHARES",
+    ])
+    _, got = _promoters(session, case, [page])
+    # a title inside the list would take the value out of the quote (gate 2): kept as written
+    assert [c.value for c in got] == ["Mr. Rahul Sharma, Dr. Meera Iyer and Vinimaya Advisory LLP"]
+    assert got[0].quote.endswith("VINIMAYA ADVISORY LLP")
+    _check_evidence(session, got)
+
+
+def test_promoters_cover_drops_a_leading_title(session, case):
+    _, got = _promoters(session, case, [_lines(["OUR PROMOTER: MR. RAHUL SHARMA"])])
+    assert [c.value for c in got] == ["Rahul Sharma"]
+    _check_evidence(session, got)
+
+
+def test_promoters_cover_keeps_mixed_case_names_as_written(session, case):
+    page = _lines(["Our Promoters: Mr. A. B. McDonald and Ms. Sita Rao"])
+    _, got = _promoters(session, case, [page])
+    assert [c.value for c in got] == ["Mr. A. B. McDonald and Ms. Sita Rao"]
+
+
+def test_promoters_cover_emits_nothing_without_named_promoters(session, case):
+    for line in (
+        "OUR PROMOTERS: NOT APPLICABLE",
+        "OUR PROMOTER: [●]",
+        "OUR COMPANY IS PROFESSIONALLY MANAGED AND HAS NO IDENTIFIABLE PROMOTER",
+        "OUR PROMOTERS: NIL",
+    ):
+        _, got = _promoters(session, case, [_lines([line])])
+        assert got == [], line
+
+
+def test_promoters_cover_only_reads_the_first_three_pages_of_an_rhp(session, case):
+    from saakshya.extract.rules import promoters_cover
+
+    filler = _lines(["Registered Office"])
+    late = _lines(["OUR PROMOTERS: ANKIT KUMAR AND CECILIA D'SOUZA"])
+    d = _doc(session, case, [filler, filler, filler, late])
+    assert promoters_cover(session, case.id, d, catalog=CATALOG) == []
+    other = _doc(session, case, [late], doc_type=DocType.market_snapshot)
+    assert promoters_cover(session, case.id, other, catalog=CATALOG) == []
+
+
+def test_promoters_cover_two_readings_emit_nothing(session, case):
+    a = _lines(["OUR PROMOTERS: ANKIT KUMAR AND CECILIA D'SOUZA"])
+    b = _lines(["OUR PROMOTERS: ANKIT KUMAR"])
+    _, got = _promoters(session, case, [a, b])
+    assert got == []
+
+
+def test_promoters_catalog_routing_and_hint():
+    spec = CATALOG.get("issuer.promoters")
+    assert spec.target_sections == ["our_promoters"]  # rhp_sections.yaml has no cover section
+    assert 'never rewrite "and" as a comma' in spec.extract_hint

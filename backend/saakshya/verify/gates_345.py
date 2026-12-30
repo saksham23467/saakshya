@@ -822,6 +822,8 @@ def _borrowings_gate3(candidate, page, spec, page_scale):
 
     lines = group_lines(words)
     text = page.text or ""
+    if (candidate.extractor or "") == "rule:nbfc_borrowings":
+        return _nbfc_component_gate3(candidate, page, target, scale, spec, page_scale)
     derived = (candidate.extractor or "") == "rule:borrowings_v2" and not value_in_quote(
         candidate.value, spec.unit, candidate.quote or "", scale  # type: ignore[arg-type]
     )
@@ -945,6 +947,28 @@ def _statement_date_period(text: str, period_label) -> str | None:
         return None
     raw = m.group(1)
     return period_label("As at " + raw) or period_label(raw)
+
+
+def _nbfc_component_gate3(candidate, page, target, scale, spec, page_scale):
+    """NBFC total borrowings = sum of the component rows bound to the candidate period."""
+    from saakshya.extract.nbfc_borrowings import sum_page
+
+    if candidate.period is None:
+        return [("period", "fail", "an NBFC component sum needs a period")]
+    got = sum_page(page).get(candidate.period)
+    if got is None:
+        return [("row", "fail", "the NBFC borrowing components are not bound to this period")]
+    total, raws, _q = got
+    quote = candidate.quote or ""
+    if any(r not in quote for r in raws):
+        return [("row", "fail", "the quote does not cite every component cell")]
+    if to_canonical(total, scale, spec.unit) != target:
+        return [("row", "fail", f"{' + '.join(raws)} is not {candidate.value}")]
+    return [
+        ("row", "pass", "NBFC components: debt securities, borrowings (other than debt securities), subordinated liabilities"),
+        ("period", "pass", f"components under the {candidate.period} date header; {' + '.join(raws)} = {total}"),
+        _unit_check(candidate, spec, None, page_scale),
+    ]
 
 
 def _derived_borrowings(candidate, lines, columns, target, scale, spec, page_scale):

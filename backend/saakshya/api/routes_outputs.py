@@ -278,6 +278,37 @@ def get_note(
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+@router.get("/cases/{slug}/outputs/{version}/note/layout")
+def get_note_layout(
+    slug: str,
+    version: int,
+    request: Request,
+    user: CurrentUser = Depends(require("read")),
+    session: Session = Depends(get_session),
+) -> dict:
+    """The note as the tables the DOCX/PDF draw (same tier rules as the note JSON), for the
+    web IC note tab."""
+    from saakshya.pipeline import render_job as RJ
+    from saakshya.render.note_layout import layout_for_file
+
+    case, ov = _version_or_404(session, slug, version)
+    settings = request.app.state.settings
+    path = _resolve(settings, slug, ov, user, f"IC_Note_v{version}.json", None)
+    workbook = path.parent / f"IPO_Working_v{version}.xlsx"
+    try:
+        rhp_inputs = RJ._rhp_inputs(session, case.id)
+    except Exception:  # noqa: BLE001 - the layout still renders without the seller inputs
+        rhp_inputs = {}
+    try:
+        selling_offer = RJ._selling_offer(session, case.id)
+    except Exception:  # noqa: BLE001
+        selling_offer = None
+    return layout_for_file(
+        path, workbook if workbook.is_file() else None,
+        rhp_inputs=rhp_inputs, selling_offer=selling_offer,
+    )
+
+
 # --- diff --------------------------------------------------------------------------------------
 
 

@@ -24,6 +24,7 @@ import shutil
 import time
 import uuid
 from pathlib import Path
+from dataclasses import replace
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -53,6 +54,7 @@ from saakshya.pipeline.analyse_job import latest_analysis, load_analysis
 from saakshya.policy.rules import load_policy_rules
 from saakshya.render.narrative import NarrativeResult, draft_narrative
 from saakshya.render.note import NoteContext, build_note, write_docx, write_json, write_pdf
+from saakshya.render.note_verify import verify_rendered_note
 from saakshya.render.recalc import verify_recalc
 from saakshya.render.reports import (
     AUDIT_COLUMNS,
@@ -118,11 +120,23 @@ def _audit_masker(dcm: frozenset[str], hidden: frozenset[str]):
     return mask
 
 
+def _internal_extras(extras, hidden: frozenset[int]):
+    """Copy of the workbook extras for the masked internal tier."""
+    return replace(
+        extras,
+        documents=tuple(d for d in extras.documents if d.doc_id not in hidden),
+        corroborations=tuple(c for c in extras.corroborations if c.document_id not in hidden),
+        cme_values={},
+    )
+
+
 def _write_pack(
     folder: Path, version: int, analysis, *, omap, specs, periods, rules, lookups, narratives,
     synthetic: bool, issuer: str, case_slug: str, catalog, dismissals, masked: bool,
     profile: str = "mainboard", cme=None, case_cfg=None,
-    anchor_names: tuple[str, ...] = (), anchor_cite: str | None = None,
+    anchor_names: tuple[str, ...] = (), anchor_rows: tuple = (), anchor_cite: str | None = None,
+    profile_tables: object = None, selling_offer: dict | None = None,
+    rhp_inputs: dict | None = None,
 ):  # fmt: skip
     """Write the Working (recalculated: a mismatch refuses the render), the note (.docx, .pdf,
     .json) and the exception report (.json, .pdf) of one tier into `folder`."""
@@ -144,11 +158,26 @@ def _write_pack(
         analysis, omap, narratives, version=version, synthetic=synthetic,
         case_name=issuer, lookups=lookups, catalog=catalog, specs=specs, masked=masked,
         context=NoteContext(rules=rules, cme=None if masked else cme, case_cfg=case_cfg,
-                            profile=profile, anchor_names=anchor_names, anchor_cite=anchor_cite),
+                            profile=profile, anchor_names=anchor_names, anchor_rows=anchor_rows, anchor_cite=anchor_cite,
+                            profile_tables=profile_tables, selling_offer=selling_offer,
+                            **(rhp_inputs or {})),
     )  # fmt: skip
-    write_docx(note, folder / f"IC_Note_v{version}.docx")
-    write_pdf(note, folder / f"IC_Note_v{version}.pdf")
+    # Point the compact note to sheets that exist in this tier's workbook.
+    from openpyxl import load_workbook
+
+    book = load_workbook(wb, read_only=True)
+    try:
+        note.working_sheets = tuple(book.sheetnames)
+    finally:
+        book.close()
+    docx_out = folder / f"IC_Note_v{version}.docx"
+    pdf_out = folder / f"IC_Note_v{version}.pdf"
+    write_docx(note, docx_out)
+    write_pdf(note, pdf_out)
     write_json(note, folder / f"IC_Note_v{version}.json")
+    note_check = verify_rendered_note(note, docx_path=docx_out, pdf_path=pdf_out)
+    if not note_check.ok:
+        log.warning("note verification reported %d issue(s) for %s v%d", len(note_check.issues), case_slug, version)
     write_exception_json(
         analysis, folder / f"Exceptions_v{version}.json", case=case_slug, dismissals=dismissals
     )
@@ -159,41 +188,119 @@ def _write_pack(
     return recalc
 
 
-def _anchor_rows(session: Session, case_id: int) -> tuple[tuple[str, ...], str | None]:
-    """Names on the anchor allocation letter, in serial order, stopping when the table restarts."""
+def _rhp_pages_and_spans(session: Session, case_id: int) -> tuple[dict[int, str], dict[str, tuple[int, int]]]:
+    """The case's RHP page texts and its ToC section routing."""
+    from saakshya.models import SectionSpan
+
+    doc = session.scalar(
+        select(Document).where(Document.case_id == case_id, Document.doc_type == DocType.rhp)
+    )
+    if doc is None:
+        return {}, {}
+    pages = {
+        p.page_no: (p.text or "")
+        for p in session.scalars(select(Page).where(Page.document_id == doc.id).order_by(Page.page_no))
+    }
+    spans = {
+        s.section_key: (s.start_page, s.end_page)
+        for s in session.scalars(select(SectionSpan).where(SectionSpan.document_id == doc.id))
+    }
+    return pages, spans
+
+
+def _profile_tables(session: Session, case_id: int):
+    """Board, products/segments and business highlights parsed from the RHP (deterministic)."""
+    from saakshya.extract.profile_tables import build_profile_tables
+
+    pages, spans = _rhp_pages_and_spans(session, case_id)
+    if not pages:
+        return None
+    try:
+        return build_profile_tables(pages, spans)
+    except Exception:  # noqa: BLE001 - a parse failure must not block the note; tables say Not disclosed
+        log.exception("profile tables could not be parsed from the RHP")
+        return None
+
+
+def _selling_offer(session: Session, case_id: int) -> dict:
+    from saakshya.extract.profile_tables import parse_offer_table_shares
+
+    pages, _spans = _rhp_pages_and_spans(session, case_id)
+    try:
+        return parse_offer_table_shares(pages) if pages else {}
+    except Exception:  # noqa: BLE001
+        log.exception("selling-shareholder offer table could not be parsed")
+        return {}
+
+
+def _rhp_inputs(session: Session, case_id: int) -> dict:
+    """RHP-only inputs of the analysis layer and the full selling-shareholder list."""
+    from saakshya.extract import profile_tables as pt
+
+    pages, spans = _rhp_pages_and_spans(session, case_id)
+    if not pages:
+        return {}
+    out: dict = {}
+    for key, fn in (
+        ("ownership", lambda: tuple(pt.parse_shareholding(pages))),
+        ("promoters_holding", lambda: pt.parse_promoters_holding(pages)),
+        ("order_book", lambda: pt.parse_order_book(pages)),
+        ("governance_flags", lambda: tuple(pt.parse_governance_flags(pages, spans.get("risk_factors")))),
+        ("sellers", lambda: tuple(pt.full_selling_shareholders(pages))),
+    ):
+        try:
+            out[key] = fn()
+        except Exception:  # noqa: BLE001 - a parse failure must not block the note
+            log.exception("RHP input %s could not be parsed", key)
+    sellers = out.get("sellers") or ()
+    try:
+        out["seller_pages"] = pt.selling_shareholder_pages(pages) or tuple(sorted({r.page for r in sellers}))
+    except Exception:  # noqa: BLE001
+        out["seller_pages"] = tuple(sorted({r.page for r in sellers}))
+    return out
+
+
+def _anchor_table_data(session: Session, case_id: int) -> tuple[tuple, str | None]:
+    """Structured anchor allocation rows from the case's anchor_filing document."""
+    from saakshya.extract.guards import parse_anchor_allocation_table
+
     doc = session.scalar(
         select(Document).where(Document.case_id == case_id, Document.doc_type == DocType.anchor_filing)
     )
     if doc is None:
         return (), None
-    names: list[str] = []
-    cite = None
-    expect = 1
-    for page in session.scalars(select(Page).where(Page.document_id == doc.id).order_by(Page.page_no)):
-        flat = " ".join((page.text or "").split())
-        if "name of the anchor investor" not in flat.lower():
-            continue
-        for m in re.finditer(r"(?:^|\s)(\d{1,3})\.\s+([A-Z][A-Z0-9 .,&'’\-()/]{2,160}?)\s+\d", flat):
-            n = int(m[1])
-            if n != expect:
-                return tuple(names), cite
-            names.append(" ".join(m[2].split()))
-            cite = f"Anchor filing p.{page.page_no}"
-            expect += 1
-    return tuple(names), cite
+    pages = [
+        (p.page_no, p.text or "")
+        for p in session.scalars(select(Page).where(Page.document_id == doc.id).order_by(Page.page_no))
+    ]
+    return parse_anchor_allocation_table(pages)
+
+
+def _anchor_rows(session: Session, case_id: int) -> tuple[tuple[str, ...], str | None]:
+    """Names on the anchor allocation letter, in serial order."""
+    rows, cite = _anchor_table_data(session, case_id)
+    return tuple(r.name for r in rows), cite
+
+
+def _anchor_rows_checked(session: Session, analysis) -> tuple[tuple, str | None]:
+    """Structured anchor rows when the serial run matches the extracted investor count (or count is absent)."""
+    rows, cite = _anchor_table_data(session, analysis.run.case_id)
+    if not rows:
+        return (), None
+    fact = next((f for f in analysis.facts if f.field_id == "anchor.anchor_investor_count"), None)
+    if fact is not None and fact.value is not None and str(len(rows)) != str(fact.value).split(".")[0]:
+        return (), None
+    return rows, cite
 
 
 def _anchor_names(session: Session, analysis) -> tuple[str, ...]:
     """The letter's names, only when the serial run matches the extracted investor count."""
-    names, _cite = _anchor_rows(session, analysis.run.case_id)
-    fact = next((f for f in analysis.facts if f.field_id == "anchor.anchor_investor_count"), None)
-    if fact is None or fact.value is None or str(len(names)) != str(fact.value).split(".")[0]:
-        return ()
-    return names
+    rows, _cite = _anchor_rows_checked(session, analysis)
+    return tuple(r.name for r in rows)
 
 
 def _anchor_cite(session: Session, case_id: int) -> str | None:
-    return _anchor_rows(session, case_id)[1]
+    return _anchor_table_data(session, case_id)[1]
 
 
 def _sha(path: Path) -> str:
@@ -278,8 +385,12 @@ def render_outputs(
             "narratives": narratives, "synthetic": synthetic, "issuer": issuer,
             "case_slug": case_slug, "catalog": catalog, "profile": case.issue_profile.value,
             "cme": actx.cme, "case_cfg": actx.case_cfg,
+            "anchor_rows": _anchor_rows_checked(session, analysis)[0],
             "anchor_names": _anchor_names(session, analysis),
-            "anchor_cite": _anchor_cite(session, case_id) if _anchor_names(session, analysis) else None,
+            "anchor_cite": _anchor_rows_checked(session, analysis)[1],
+            "profile_tables": _profile_tables(session, case_id),
+            "selling_offer": _selling_offer(session, case_id),
+            "rhp_inputs": _rhp_inputs(session, case_id),
         }  # fmt: skip
         recalc = _write_pack(tmp, version, analysis, lookups=lookups, dismissals=dismissals,
                              masked=False, **common)  # fmt: skip
@@ -294,6 +405,10 @@ def render_outputs(
             lookups.extractors, None,
             override_actors=lookups.override_actors, rhp_id=lookups.rhp_id,
         )  # fmt: skip
+        # The internal-tier workbook is the same 14-sheet v2 layout, without the confidential
+        # documents (and anything quoted from them) or the DCM-only CME values.
+        if lookups.extras is not None:
+            lk_internal.extras = _internal_extras(lookups.extras, hidden)
         by_id = dict(analysis.exceptions)
         dis_internal = {
             i: ({**d, "reason": MASKED_TEXT} if i in by_id and exception_is_dcm(by_id[i], dcm)

@@ -21,7 +21,7 @@ const ev = (id: number, over: Partial<AuditEvent> = {}): AuditEvent => ({
 function mockApi(verify: AuditVerify, events: AuditEvent[] = [ev(1), ev(2, { action: 'output.submit' })]) {
   mocked.mockImplementation(async (path: string) => {
     if (path === '/cases/tonbo/audit?limit=50&offset=0') return events
-    if (path === '/cases/tonbo/audit/verify') return verify
+    if (path === '/cases/tonbo/audit/chain') return verify
     if (path === '/cases/tonbo/outputs') return [
       { version: 3, analysis_id: 'a3', provider: 'replay', created_at: '2026-12-11T06:00:00Z',
         state: 'draft', files: ['Audit_v3.csv', 'Audit_v3.json', 'IC_Note_v3.pdf'] },
@@ -49,14 +49,14 @@ describe('AuditPage', () => {
   it('verifies the chain on demand', async () => {
     mockApi({ ok: true, checked: 42, first_bad_event_id: null })
     renderCaseTab(<AuditPage />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Verify integrity' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Verify chain' }))
     expect(await screen.findByText('Chain OK — 42 events checked')).toBeInTheDocument()
   })
 
   it('names the first broken event', async () => {
     mockApi({ ok: false, checked: 17, first_bad_event_id: 17 })
     renderCaseTab(<AuditPage />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Verify integrity' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Verify chain' }))
     expect(await screen.findByText('Broken at event #17')).toBeInTheDocument()
   })
 

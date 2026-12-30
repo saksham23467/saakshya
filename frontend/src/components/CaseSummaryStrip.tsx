@@ -36,12 +36,18 @@ function ruleTally(report: PolicyReport): string {
     .join(' · ')
 }
 
+/** A metric that could not be computed is stored as "Not available – <reasons>", and those
+ * reasons can name raw field ids. The note shows the same condition as "Not disclosed in RHP",
+ * so the strip uses that wording and does not add a currency unit around a sentence. */
+const UNAVAILABLE = /^(Not available|Blocked)\b/
+
 function Figure({ label, value, unit }: { label: string; value: string | null | undefined; unit: Unit }) {
+  const unavailable = value != null && UNAVAILABLE.test(value.trim())
   return (
     <div className="min-w-0">
       <dt className="text-[11px] tracking-wide text-slate uppercase">{label}</dt>
       <dd className="figure mt-0.5 text-[15px] font-medium text-ink">
-        {value == null ? '—' : isMasked(value) ? <MaskedValue /> : withUnit(value, unit)}
+        {value == null ? '—' : isMasked(value) ? <MaskedValue /> : unavailable ? 'Not disclosed in RHP' : withUnit(value, unit)}
       </dd>
     </div>
   )

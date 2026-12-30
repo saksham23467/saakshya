@@ -3,6 +3,7 @@ from saakshya.llm.bedrock_provider import BedrockProvider
 from saakshya.llm.fake import FakeProvider
 from saakshya.llm.gemini_provider import GeminiProvider
 from saakshya.llm.ollama_provider import OllamaProvider
+from saakshya.llm.openai_provider import OpenAIProvider
 from saakshya.llm.replay import ReplayProvider
 
 
@@ -17,6 +18,8 @@ def make_provider(settings, name: str | None = None) -> LLMProvider:
         inner = GeminiProvider(settings)
     elif chosen == "bedrock":
         inner = BedrockProvider(settings)
+    elif chosen == "openai":
+        inner = OpenAIProvider(settings)
     elif chosen == "fake":
         inner = FakeProvider([])
     else:

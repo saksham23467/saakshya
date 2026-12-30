@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Gauge } from '@/components/Gauge'
+import { PolicyStatusPanel } from '@/components/PolicyStatusPanel'
 import { MaskedValue, isMasked } from '@/components/MaskedValue'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -262,6 +263,7 @@ export function PolicyPage() {
     <div className="mx-auto grid max-w-7xl gap-5 p-6">
       <h2 className="font-heading text-[1.35rem] text-ink">Policy &amp; sizing</h2>
       <Banner report={report} />
+      <PolicyStatusPanel />
       {dcm && (
         <WhatIfForm onResult={setWhatIf} />
       )}

@@ -43,6 +43,7 @@ def test_verify_audit_ok_and_failure(settings, monkeypatch):
     res = runner.invoke(app, ["verify-audit"])
     assert res.exit_code == 0 and "ok" in res.output
     with eng.begin() as c:
+        c.exec_driver_sql("DROP TRIGGER IF EXISTS audit_events_no_update")
         c.exec_driver_sql("UPDATE audit_events SET actor='evil'")
     res = runner.invoke(app, ["verify-audit"])
     assert res.exit_code == 1
