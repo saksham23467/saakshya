@@ -31,6 +31,7 @@ from saakshya.render.narrative import (
     NarrativeResult,
     NarrativeSentence,
 )
+from saakshya.render import note_tables as NT
 from saakshya.render.style import (
     BANNER,
     EXCEPTION_FILL,
@@ -39,6 +40,7 @@ from saakshya.render.style import (
     Tag,
 )
 from saakshya.render.working import Lookups, text_for
+from saakshya.verify.provisional import provisional_label
 
 LineTag = Tag | Literal["IC", "TEMPLATE"]
 _USABLE = ("OK", "REVIEW")
@@ -85,12 +87,16 @@ class NoteLine:
     fact_refs: tuple[str, ...] = ()
     # Table cells for the Bank's IC-note layout. Empty means the line is ordinary prose.
     cells: tuple[str, ...] = ()
+    # A whole table drawn under the label (header row first), e.g. the Peer Comparison table.
+    # Empty means none; "text" then holds the same rows as plain text for a plain-text viewer.
+    grid: tuple[tuple[str, ...], ...] = ()
 
     def __post_init__(self) -> None:
         self.text = clean(self.text)
         self.label = None if self.label is None else clean(self.label)
         self.citations = tuple(clean(c) for c in self.citations)
         self.cells = tuple(clean(c) for c in self.cells)
+        self.grid = tuple(tuple(clean(c) for c in row) for row in self.grid)
 
 
 @dataclass
@@ -113,6 +119,8 @@ class Note:
     sections: list[NoteSectionModel]
     synthetic: bool
     conclusion_line: str
+    # name key -> (name, shares, page, category) from the RHP selling-shareholder offer tables
+    selling_offer: dict | None = None
 
     def __post_init__(self) -> None:
         self.case_name = clean(self.case_name)
@@ -211,6 +219,7 @@ PROPOSAL_LABELS = {
     "gmp": "Grey market premium",
 }
 COMPLIANCE_SECTION = "Compliance Status"
+VALUATION_SECTION = "Valuation"
 
 # How each section is laid out in the Bank's sample IC note.
 SECTION_LAYOUT = {
@@ -230,6 +239,12 @@ TABLE_HEADERS = {
     "Compliance Status": ("Policy test", "Result"),
     "Regulatory Limits": ("Regulatory limit", "Result"),
 }
+
+
+def _review_word(f: Fact) -> str:
+    """"under review", or for a value that rests on a saved web page (not the RHP or a filing)
+    its plain qualifier: "tentative, web", "est., unverified" or "web, unverified"."""
+    return provisional_label(f.reasons) or "under review"
 
 
 class _Filler:
@@ -320,7 +335,7 @@ class _Filler:
                 return NOT_AVAILABLE, True, None
             txt = show_value(f.value, f.unit, prospectus=True)
             if f.status == "REVIEW":
-                return f"{txt} (under review)", True, self.fact_cite(f)
+                return f"{txt} ({_review_word(f)})", True, self.fact_cite(f)
             return txt, TRUNCATED in txt, self.fact_cite(f)
         if kind == "metric":
             m = self.metrics.get((ident, period))
@@ -390,7 +405,7 @@ class _Filler:
                 txt = show_value(f.value, f.unit, prospectus=True)  # type: ignore[arg-type]
                 exc = exc or TRUNCATED in txt
                 if f.status == "REVIEW":
-                    txt += " (under review)"
+                    txt += f" ({_review_word(f)})"
                     exc = True
                 c = self.fact_cite(f)
                 if c and c not in cites:
@@ -524,6 +539,22 @@ def _sentence_lines(s: NarrativeSentence, fl: _Filler, source: str = "RHP") -> l
     return lines
 
 
+def _with_peer_comparison(lines: list[NoteLine], fl: _Filler, analysis, ctx, case_name: str) -> list[NoteLine]:
+    """The Valuation section always carries the Peer Comparison table (the output map may also
+    name it as special:peer_comparison, in which case it is already there). It goes right after
+    the "Listed peer companies" line, else before the pre-IPO placements line, else last."""
+    from saakshya.render import bank_note
+
+    build = getattr(bank_note, "peer_comparison", None)
+    if build is None:  # an older bank_note module is still loaded
+        return lines
+    new = build(fl, analysis, ctx, case_name)
+    at = next((i + 1 for i, ln in enumerate(lines) if (ln.fact_ref or "").startswith("field:valuation.peer_names")), None)
+    if at is None:
+        at = next((i for i, ln in enumerate(lines) if (ln.fact_ref or "").startswith("field:valuation.pre_ipo_placements")), len(lines))
+    return [*lines[:at], *new, *lines[at:]]
+
+
 def build_note(
     analysis,
     output_map: OutputMap,
@@ -579,6 +610,10 @@ def build_note(
                 lines.append(NoteLine("IC", None, rest))
             elif kind == "special":
                 lines.extend(special_lines(rest, fl, analysis, ctx, case_name))
+        if sec.name == VALUATION_SECTION and not any(
+            ln.grid for ln in lines if getattr(ln, "analysis_grid", None) is None
+        ):
+            lines = _with_peer_comparison(lines, fl, analysis, ctx, case_name)
         for ln in lines:
             ln.refs = fl.refs_of(ln.citations)
             layout = SECTION_LAYOUT.get(sec.name)
@@ -590,7 +625,12 @@ def build_note(
     run = analysis.run
     when = run.as_of if run.as_of.tzinfo else run.as_of.replace(tzinfo=UTC)
     stage = getattr(run.lifecycle_stage, "value", run.lifecycle_stage)
-    return Note(case_name, when, str(stage), run.id, version, sections, synthetic, conclusion)
+    note = Note(case_name, when, str(stage), run.id, version, sections, synthetic, conclusion)
+    note.selling_offer = getattr(ctx, "selling_offer", None)
+    note.sellers = tuple(getattr(ctx, "sellers", ()) or ())
+    note.seller_pages = tuple(getattr(ctx, "seller_pages", ()) or ())
+    note.compact = True
+    return note
 
 
 # --- json ------------------------------------------------------------------------------------
@@ -623,6 +663,7 @@ def note_to_dict(note: Note) -> dict:
                         "fact_ref": ln.fact_ref,
                         "fact_refs": list(ln.fact_refs),
                         "cells": list(ln.cells),
+                        "grid": [list(row) for row in ln.grid],
                         "exception": ln.exception, "grey": ln.grey,
                     }
                     for ln in sec.lines
@@ -664,22 +705,150 @@ def _ic_text(ln: NoteLine) -> str:
 # --- docx ------------------------------------------------------------------------------------
 
 
+def _docx_shade(cell, fill: str) -> None:
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    tc_pr = cell._tc.get_or_add_tcPr()
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:color"), "auto")
+    shd.set(qn("w:fill"), fill)
+    tc_pr.append(shd)
+
+
+def _docx_table_props(table) -> None:
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    tbl_pr = table._tbl.tblPr
+    borders = OxmlElement("w:tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        el = OxmlElement(f"w:{edge}")
+        el.set(qn("w:val"), "single")
+        el.set(qn("w:sz"), "4")
+        el.set(qn("w:space"), "0")
+        el.set(qn("w:color"), NT.BORDER)
+        borders.append(el)
+    tbl_pr.append(borders)
+    margins = OxmlElement("w:tblCellMar")
+    for edge, val in (("top", "50"), ("bottom", "50"), ("left", "90"), ("right", "90")):
+        el = OxmlElement(f"w:{edge}")
+        el.set(qn("w:w"), val)
+        el.set(qn("w:type"), "dxa")
+        margins.append(el)
+    tbl_pr.append(margins)
+
+
+def _docx_row_flags(row, header: bool) -> None:
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    tr_pr = row._tr.get_or_add_trPr()
+    tr_pr.append(OxmlElement("w:cantSplit"))
+    if header:
+        h = OxmlElement("w:tblHeader")
+        h.set(qn("w:val"), "true")
+        tr_pr.append(h)
+
+
+def _status_fill(value: str) -> str | None:
+    v = (value or "").strip().upper()
+    if v == "PASS":
+        return NT.GREEN
+    if v in ("BREACH", "FAIL"):
+        return NT.RED
+    if v in ("REVIEW", "MANUAL_REVIEW"):
+        return NT.AMBER_FILL
+    return None
+
+
+def _docx_draw(doc, tbl, rgb) -> None:
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Cm, Pt
+
+    if tbl.title:
+        cap = doc.add_paragraph()
+        cap.paragraph_format.space_before = Pt(4)
+        cap.paragraph_format.space_after = Pt(2)
+        run = cap.add_run(tbl.title)
+        run.bold = True
+        run.font.size = Pt(9.5)
+        run.font.color.rgb = rgb(NT.NAVY)
+    ncols = len(tbl.headers)
+    has_header = any(h for h in tbl.headers)
+    table = doc.add_table(rows=1 if has_header else 0, cols=ncols)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = False
+    _docx_table_props(table)
+    total = 17.4  # cm usable width on A4 with 1.8 cm margins
+    weights = tbl.widths or tuple(1.0 for _ in range(ncols))
+    widths = [Cm(total * w / sum(weights)) for w in weights]
+    if has_header:
+        hrow = table.rows[0]
+        _docx_row_flags(hrow, True)
+        for i, head in enumerate(tbl.headers):
+            cell = hrow.cells[i]
+            cell.text = head
+            _docx_shade(cell, NT.NAVY)
+            for par in cell.paragraphs:
+                par.paragraph_format.space_after = Pt(0)
+                if i in tbl.numeric_cols:
+                    par.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                for run in par.runs:
+                    run.bold = True
+                    run.font.size = Pt(8.5)
+                    run.font.color.rgb = rgb("FFFFFF")
+    for r_i, values in enumerate(tbl.rows):
+        row = table.add_row()
+        _docx_row_flags(row, False)
+        kind = tbl.kinds[r_i] if r_i < len(tbl.kinds) else ""
+        for i in range(ncols):
+            cell = row.cells[i]
+            value = values[i] if i < len(values) else ""
+            cell.text = NT.soft_wrap(value)
+            fill = None
+            if kind == "exception":
+                fill = EXCEPTION_FILL
+            elif kind == "issuer":
+                fill = NT.NAVY_LIGHT
+            elif r_i % 2 == 1:
+                fill = NT.ZEBRA
+            if tbl.status_col is not None and i == tbl.status_col:
+                fill = _status_fill(value) or fill
+            if not has_header and i == 0:
+                fill = NT.NAVY_LIGHT
+            if fill:
+                _docx_shade(cell, fill)
+            for par in cell.paragraphs:
+                par.paragraph_format.space_after = Pt(0)
+                if i in tbl.numeric_cols:
+                    par.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                for run in par.runs:
+                    run.font.size = Pt(8.5)
+                    if kind == "exception":
+                        run.font.color.rgb = rgb(TAG_COLOURS["EXCEPTION"])
+                    elif kind == "grey":
+                        run.font.color.rgb = rgb(NOT_APPLICABLE_COLOUR)
+                    if (i == 0 and ncols > 1) or kind == "issuer" or (not has_header and i == 0) \
+                            or (tbl.status_col is not None and i == tbl.status_col):
+                        run.bold = True
+    for row in table.rows:
+        for i, cell in enumerate(row.cells):
+            cell.width = widths[i]
+    doc.add_paragraph().paragraph_format.space_after = Pt(2)
+
+
 def write_docx(note: Note, path: Path | str) -> None:
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
-    from docx.shared import Pt, RGBColor
+    from docx.shared import Cm, Pt, RGBColor
 
     def rgb(h: str) -> RGBColor:
         return RGBColor.from_string(h)
-
-    def shade(par, fill: str) -> None:
-        shd = OxmlElement("w:shd")
-        shd.set(qn("w:val"), "clear")
-        shd.set(qn("w:color"), "auto")
-        shd.set(qn("w:fill"), fill)
-        par._p.get_or_add_pPr().append(shd)
 
     def page_field(par) -> None:
         run = par.add_run()
@@ -696,8 +865,9 @@ def write_docx(note: Note, path: Path | str) -> None:
     doc = Document()
     normal = doc.styles["Normal"]
     normal.font.name = "Arial"
-    normal.font.size = Pt(10)
+    normal.font.size = Pt(9.5)
     sec0 = doc.sections[0]
+    sec0.left_margin = sec0.right_margin = Cm(1.8)
     hp = sec0.header.paragraphs[0]
     hr = hp.add_run(header_text(note))
     hr.font.size = Pt(8)
@@ -712,54 +882,36 @@ def write_docx(note: Note, path: Path | str) -> None:
     pr.font.size = Pt(8)
     page_field(fp)
 
-    doc.add_heading(note.case_name, level=0)
-    for sec in note.sections:
-        doc.add_heading(sec.name, level=1)
-        sources = section_sources(sec)
-        index = {c: i + 1 for i, c in enumerate(sources)}
-        layout = SECTION_LAYOUT.get(sec.name, "prose")
-        table_lines = [ln for ln in sec.lines if ln.cells and ln.tag != "AI_NARRATIVE"]
-        prose_lines = [ln for ln in sec.lines if ln not in table_lines] if layout != "prose" else sec.lines
-        if layout != "prose" and table_lines:
-            headers = TABLE_HEADERS.get(sec.name, ("Particulars", "Details"))
-            if layout == "signoff":
-                headers = ("Role", "Name and signature")
-            table = doc.add_table(rows=1, cols=len(headers))
-            table.style = "Table Grid"
-            for i, head in enumerate(headers):
-                table.rows[0].cells[i].text = head
-            for ln in table_lines:
-                row = table.add_row().cells
-                cells = ln.cells if len(ln.cells) == len(headers) else (ln.label or "", ln.text)
-                for i, value in enumerate(cells[: len(headers)]):
-                    row[i].text = _ic_text(ln) if ln.tag == "IC" and i == len(headers) - 1 else value
-        for ln in prose_lines:
-            par = doc.add_paragraph()
-            par.paragraph_format.space_after = Pt(3)
-            if ln.exception:
-                shade(par, EXCEPTION_FILL)
-            if ln.label:
-                lab = par.add_run(ln.label + ": ")
-                lab.bold = True
-            body = par.add_run(_ic_text(ln) if ln.tag == "IC" else ln.text)
-            if ln.exception:
-                body.font.color.rgb = rgb(TAG_COLOURS["EXCEPTION"])
-            elif ln.grey:
-                body.font.color.rgb = rgb(NOT_APPLICABLE_COLOUR)
-            if ln.citations:
-                sup = par.add_run(",".join(str(index[c]) for c in ln.citations))
-                sup.font.superscript = True
-                sup.font.size = Pt(8)
-        if sources:
-            hdr = doc.add_paragraph()
-            hr2 = hdr.add_run("Sources")
-            hr2.bold = True
-            hr2.font.size = Pt(8)
-            for i, c in enumerate(sources, 1):
-                sp = doc.add_paragraph()
-                sp.paragraph_format.space_after = Pt(0)
-                r = sp.add_run(f"{i}. {c}")
-                r.font.size = Pt(8)
+    title = doc.add_heading("Investment Committee Note", level=0)
+    for run in title.runs:
+        run.font.color.rgb = rgb(NT.NAVY)
+    sub = doc.add_paragraph()
+    sr = sub.add_run(f"Initial Public Offer of {note.case_name} – Investment Proposal")
+    sr.bold = True
+    sr.font.size = Pt(12)
+    sr.font.color.rgb = rgb(NT.NAVY)
+    from saakshya.render.compact_note import compact_tables, ordered_sections
+    for sec in ordered_sections(note):
+
+        tables = compact_tables(note, sec)
+        if not tables and getattr(note, "compact", False):
+            continue
+        h = doc.add_heading(sec.name, level=1)
+        h.paragraph_format.keep_with_next = True
+        if getattr(note, "compact", False):
+            h.paragraph_format.space_before = Pt(7)
+            h.paragraph_format.space_after = Pt(3)
+            for run in h.runs:
+                run.font.size = Pt(12)
+        for run in h.runs:
+            run.font.color.rgb = rgb(NT.NAVY)
+        for t in tables:
+            _docx_draw(doc, t, rgb)
+            if getattr(note, "compact", False):
+                spacer = doc.paragraphs[-1]
+                spacer.paragraph_format.space_before = Pt(0)
+                spacer.paragraph_format.space_after = Pt(0)
+                spacer.paragraph_format.line_spacing = Pt(4)
     doc.save(str(path))
 
 
@@ -808,10 +960,11 @@ def pdf_symbols(rupee: bool):
 
 
 def write_pdf(note: Note, path: Path | str, *, font_path: str | None = None) -> None:
+    from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import mm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+    from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     fam, bold, rupee = register_pdf_font(font_path)
     sym = pdf_symbols(rupee)
@@ -819,64 +972,118 @@ def write_pdf(note: Note, path: Path | str, *, font_path: str | None = None) -> 
     def esc(s: str) -> str:
         return escape(sym(s))
 
-    body = ParagraphStyle("body", fontName=fam, fontSize=9, leading=12, spaceAfter=3)
-    amber = ParagraphStyle("amber", parent=body, backColor=f"#{EXCEPTION_FILL}", textColor=f"#{TAG_COLOURS['EXCEPTION']}")
-    h1 = ParagraphStyle("h1", fontName=bold, fontSize=13, leading=16, spaceBefore=10, spaceAfter=4, textColor="#1F3864")
-    title = ParagraphStyle("title", fontName=bold, fontSize=17, leading=21, spaceAfter=6)
+    body = ParagraphStyle("body", fontName=fam, fontSize=8.3, leading=10.6)
+    right = ParagraphStyle("right", parent=body, alignment=2)
+    head = ParagraphStyle("head", parent=body, fontName=bold, textColor=colors.white)
+    headr = ParagraphStyle("headr", parent=head, alignment=2)
+    lab = ParagraphStyle("lab", parent=body, fontName=bold)
+    amber = ParagraphStyle("amber", parent=body, textColor=f"#{TAG_COLOURS['EXCEPTION']}")
     grey = ParagraphStyle("grey", parent=body, textColor=f"#{NOT_APPLICABLE_COLOUR}")
-    small = ParagraphStyle("small", parent=body, fontSize=8, leading=10, spaceAfter=0)
-    smallb = ParagraphStyle("smallb", parent=small, fontName=bold, spaceBefore=3)
+    h1 = ParagraphStyle("h1", fontName=bold, fontSize=12.5, leading=15, spaceBefore=9, spaceAfter=4,
+                        textColor=f"#{NT.NAVY}")
+    cap = ParagraphStyle("cap", fontName=bold, fontSize=9.5, leading=12, spaceBefore=3, spaceAfter=2,
+                         textColor=f"#{NT.NAVY}")
+    title = ParagraphStyle("title", fontName=bold, fontSize=18, leading=22, spaceAfter=2, textColor=f"#{NT.NAVY}")
+    subtitle = ParagraphStyle("subtitle", fontName=bold, fontSize=11.5, leading=14, spaceAfter=6,
+                              textColor=f"#{NT.NAVY}")
+    usable = 174 * mm
 
-    from reportlab.platypus import Table, TableStyle
+    def draw(tbl) -> list:
+        flow = []
+        if tbl.title:
+            flow.append(Paragraph(esc(tbl.title), cap))
+        ncols = len(tbl.headers)
+        has_header = any(h for h in tbl.headers)
+        weights = tbl.widths or tuple(1.0 for _ in range(ncols))
+        widths = [usable * w / sum(weights) for w in weights]
+        data = []
+        style = [
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor(f"#{NT.BORDER}")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+        ]
+        if has_header:
+            data.append([Paragraph(esc(h), headr if i in tbl.numeric_cols else head)
+                         for i, h in enumerate(tbl.headers)])
+            style.append(("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(f"#{NT.NAVY}")))
+        off = 1 if has_header else 0
+        for r_i, values in enumerate(tbl.rows):
+            kind = tbl.kinds[r_i] if r_i < len(tbl.kinds) else ""
+            row = []
+            for i in range(ncols):
+                v = values[i] if i < len(values) else ""
+                st = amber if kind == "exception" else grey if kind == "grey" else body
+                if i in tbl.numeric_cols and st is body:
+                    st = right
+                if (i == 0 and ncols > 1) or kind == "issuer" or (tbl.status_col is not None and i == tbl.status_col):
+                    st = ParagraphStyle("b", parent=st, fontName=bold)
+                row.append(Paragraph(esc(NT.soft_wrap(v)).replace("\n", "<br/>"), st))
+            data.append(row)
+            rr = r_i + off
+            if kind == "exception":
+                style.append(("BACKGROUND", (0, rr), (-1, rr), colors.HexColor(f"#{EXCEPTION_FILL}")))
+            elif kind == "issuer":
+                style.append(("BACKGROUND", (0, rr), (-1, rr), colors.HexColor(f"#{NT.NAVY_LIGHT}")))
+            elif r_i % 2 == 1:
+                style.append(("BACKGROUND", (0, rr), (-1, rr), colors.HexColor(f"#{NT.ZEBRA}")))
+            if not has_header:
+                style.append(("BACKGROUND", (0, rr), (0, rr), colors.HexColor(f"#{NT.NAVY_LIGHT}")))
+            if tbl.status_col is not None:
+                fill = _status_fill(values[tbl.status_col] if tbl.status_col < len(values) else "")
+                if fill:
+                    style.append(("BACKGROUND", (tbl.status_col, rr), (tbl.status_col, rr),
+                                  colors.HexColor(f"#{fill}")))
+        t = Table(data, colWidths=widths, repeatRows=1 if has_header else 0)
+        t.setStyle(TableStyle(style))
+        flow.append(t)
+        flow.append(Spacer(1, 4))
+        return flow
 
-    story = [Paragraph(esc(note.case_name), title)]
-    for sec in note.sections:
-        story.append(Paragraph(esc(sec.name), h1))
-        sources = section_sources(sec)
-        index = {c: i + 1 for i, c in enumerate(sources)}
-        layout = SECTION_LAYOUT.get(sec.name, "prose")
-        table_lines = [ln for ln in sec.lines if ln.cells and ln.tag != "AI_NARRATIVE"]
-        if layout != "prose" and table_lines:
-            headers = TABLE_HEADERS.get(sec.name, ("Particulars", "Details"))
-            if layout == "signoff":
-                headers = ("Role", "Name and signature")
-            data = [[Paragraph(esc(h), smallb) for h in headers]]
-            for ln in table_lines:
-                cells = ln.cells if len(ln.cells) == len(headers) else (ln.label or "", ln.text)
-                data.append([Paragraph(esc(c), body) for c in cells[: len(headers)]])
-            grid = Table(data, colWidths=[55 * mm, 120 * mm])
-            grid.setStyle(TableStyle([
-                ("GRID", (0, 0), (-1, -1), 0.3, "#BFBFBF"),
-                ("BACKGROUND", (0, 0), (-1, 0), "#F2F2F2"),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ]))
-            story.append(grid)
-        for ln in sec.lines if layout == "prose" else [ln for ln in sec.lines if ln not in table_lines]:
-            parts = []
-            if ln.label:
-                parts.append(f"<b>{esc(ln.label)}:</b> ")
-            parts.append(esc(_ic_text(ln) if ln.tag == "IC" else ln.text))
-            if ln.citations:
-                nums = ",".join(str(index[c]) for c in ln.citations)
-                parts.append(f"<super>{nums}</super>")
-            story.append(Paragraph(
-                "".join(parts), amber if ln.exception else grey if ln.grey else body
-            ))
-        if sources:
-            story.append(Paragraph("Sources", smallb))
-            story.extend(Paragraph(esc(f"{i}. {c}"), small) for i, c in enumerate(sources, 1))
-        story.append(Spacer(1, 2))
+    story = [
+        Paragraph("Investment Committee Note", title),
+        Paragraph(esc(f"Initial Public Offer of {note.case_name} – Investment Proposal"), subtitle),
+    ]
+    from saakshya.render.compact_note import compact_tables, ordered_sections
+    for sec in ordered_sections(note):
 
-    head = header_text(note)
+        heading = Paragraph(esc(sec.name), h1)
+        tables = compact_tables(note, sec)
+        # section_tables already includes the "Points for the Investment Committee" table
+        ordered = tables
+        pending = [heading]  # a section heading never sits alone at the bottom of a page
+        for t in ordered:
+            flow = draw(t)
+            # keep a table caption with its table, and small tables whole
+            if len(t.rows) <= 12:
+                story.append(KeepTogether(pending + flow))
+            else:
+                # large tables may split across pages: keep the heading with the caption and
+                # header, and let the table itself flow
+                if pending and len(flow) > 2:
+                    story.append(KeepTogether(pending + flow[:2]))
+                    story.extend(flow[2:])
+                else:
+                    story.extend(pending)
+                    story.extend(flow)
+            pending = []
+        story.extend(pending)
+
+    head_text = header_text(note)
 
     def decorate(canvas, doc) -> None:
         w, h = A4
         canvas.saveState()
         canvas.setFont(fam if fam == "Helvetica" else "NoteFont", 7.5)
-        canvas.drawString(18 * mm, h - 11 * mm, sym(head))
-        canvas.setFont(bold, 7.5)
+        canvas.drawString(18 * mm, h - 11 * mm, sym(head_text))
+        canvas.setStrokeColor(colors.HexColor(f"#{NT.NAVY}"))
+        canvas.setLineWidth(0.6)
+        canvas.line(18 * mm, h - 13 * mm, w - 18 * mm, h - 13 * mm)
         if note.synthetic:
             canvas.setFillColorRGB(0.54, 0.35, 0)
+            canvas.setFont(bold, 7.5)
             canvas.drawCentredString(w / 2, 10 * mm, BANNER)
             canvas.setFillColorRGB(0, 0, 0)
         canvas.setFont(fam if fam == "Helvetica" else "NoteFont", 7.5)

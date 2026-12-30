@@ -11,6 +11,7 @@ from saakshya.llm.bedrock_provider import BedrockProvider
 from saakshya.llm.fake import FakeProvider
 from saakshya.llm.gemini_provider import GeminiProvider
 from saakshya.llm.ollama_provider import OllamaProvider
+from saakshya.llm.openai_provider import OpenAIProvider
 from saakshya.llm.replay import ReplayProvider
 from saakshya.llm.router import make_provider
 
@@ -22,6 +23,7 @@ __all__ = [
     "LLMError",
     "LLMProvider",
     "OllamaProvider",
+    "OpenAIProvider",
     "ReplayMiss",
     "ReplayProvider",
     "ResidencyError",

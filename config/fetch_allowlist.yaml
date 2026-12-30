@@ -14,3 +14,7 @@ hosts:
   - careedge.in
   - indiaratings.co.in
   - web.archive.org      # point-in-time copies of pages (market snapshots)
+  # Public IPO market pages, saved as point-in-time snapshots (market_snapshot).
+  - chittorgarh.com      # IPO details, dates, anchor, subscription, listing
+  - investorgain.com     # grey-market premium (GMP) pages
+  - nseindia.in          # NSE's new domain; nseindia.com redirects here

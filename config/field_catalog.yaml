@@ -99,8 +99,9 @@ fields:
   - rhp
   notes: The people or entities who founded and control the company.
   extract_hint: >-
-    value_as_written is only the name or names (comma-separated), without titles such as Mr.,
-    Mrs., Ms., Dr., Shri or Smt. and without the rest of the sentence; the sentence goes in
+    value_as_written is only the name or names, joined exactly as the RHP joins them (commas
+    and/or the word "and": never rewrite "and" as a comma), without titles such as Mr., Mrs.,
+    Ms., Dr., Shri or Smt. and without the rest of the sentence; the sentence goes in
     verbatim_quote.
 
 - id: issuer.industry
@@ -751,6 +752,7 @@ fields:
   label: Revenue from operations
   aliases:
   - Revenue from Operations
+  - Total revenue from operations
   category: financial
   unit: INR_crore
   periods: annual_3_plus_stub
@@ -908,6 +910,8 @@ fields:
   - Depreciation and amortization expense
   row_labels:
   - Depreciation and Amortisation Expense
+  - Depreciation, amortisation and impairment
+  - Depreciation, amortization and impairment
   category: financial
   unit: INR_crore
   periods: annual_3_plus_stub
@@ -1009,6 +1013,12 @@ fields:
   label: Net cash from operating activities
   aliases:
   - Net Cash from Operating Activities
+  - Net cash used in operating activities
+  - Net cash generated from operating activities
+  - Net cash (used in) / generated from operating activities
+  - Net cash generated from / (used in) operating activities
+  - Net cash flow from operating activities
+  - Net cash flow used in operating activities
   category: financial
   unit: INR_crore
   periods: annual_3_plus_stub
@@ -1162,6 +1172,7 @@ fields:
   label: Reserves and surplus
   aliases:
   - Other Equity - attributable to owners of the Company
+  - Other equity
   category: financial
   unit: INR_crore
   periods: annual_3_plus_stub
@@ -1213,6 +1224,9 @@ fields:
   label: Capital expenditure (purchase of PP&E)
   aliases:
   - Payments for purchase of property, plant and equipment
+  - Purchase of property, plant and equipment
+  - Purchase of property, plant and equipment (including capital advances)
+  - Purchase of property, plant and equipment and intangible assets
   category: financial
   unit: INR_crore
   periods: annual_3_plus_stub

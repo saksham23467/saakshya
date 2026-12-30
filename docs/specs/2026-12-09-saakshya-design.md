@@ -1,5 +1,8 @@
 # Saakshya: AI IPO Note & Investment Working Automation (Design)
 
+> Historical design document. For the features now live, see [current features](../current-features.md). The answer keys are AI-prepared and not human-verified.
+
+
 *Hackathon: AU Bank, Use Case 2. Reference case: Tonbo Imaging India Ltd. Author: Shivansh (solo). Date: 2026-12-09.*
 
 > **Saakshya** (साक्ष्य) = "evidence". Tagline: *Every number in the IC note carries its evidence.*

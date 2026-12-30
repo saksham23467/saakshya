@@ -1,11 +1,17 @@
 # Extraction bake-off (Tonbo Imaging RHP)
 
-**Gold verified 2026-12-18.** The user checked both answer keys (Tonbo 148 entries, Govindah 59) and marked them verified. The sections below were written before that, against the same entries while they were still unverified, and keep their wording as a record; the entries did not change when they were verified, so those figures stand. The latest figures, scored against the verified keys, are in "Verified gold and the new Tonbo documents" at the end.
+**Current Tonbo results (29 December 2026):** 98.7% (150/152) on the baseline answer key and
+96.9% (157/162) on the expanded answer key. The answer keys are AI-prepared and not
+human-verified. See [current features](current-features.md#tonbo-extraction-accuracy).
+
+The sections below are historical results. Some entries were marked verified in the data on
+2026-12-18, which controls how the evaluation scores them; that marking should not be read as
+human verification.
 
 ## What is being measured
 
 - **RHP**: the Red Herring Prospectus, the company's offer document (554 pages for Tonbo). Saakshya reads it and fills about 190 fields.
-- **Gold set**: the answer key, hand-built from the prospectus (148 entries) and verified by the user on 2026-12-18.
+- **Gold set**: the AI-prepared answer key from the prospectus (148 entries at the time), not human-verified.
 
 Each field gets a status:
 
@@ -84,7 +90,7 @@ The replay run re-serves the recorded ollama answers, so its scores match the la
 
 ## Verified gold and the new Tonbo documents (2026-12-18)
 
-Both answer keys were marked verified by the user on 2026-12-18, so the scorecard now scores
+Both answer keys were marked verified in the data on 2026-12-18, so the scorecard scores
 extraction against the 95% target (FAIL on both cases) instead of showing it as INFO.
 
 **Tonbo gained five public documents** (fetched in a browser; sources and hashes in

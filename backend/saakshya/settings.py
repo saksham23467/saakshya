@@ -40,6 +40,14 @@ class Settings(BaseSettings):
     dev: bool = False  # SAAKSHYA_DEV=1 allows the dev JWT secret
     jwt_ttl_minutes: int = 480
     borrowings_v2: bool = False  # SAAKSHYA_BORROWINGS_V2=1 turns on the table-bound borrowings reader
+    full_rhp_chunk_scan: bool = False  # SAAKSHYA_FULL_RHP_CHUNK_SCAN=1 scans entire RHP in overlapping chunks
+    chunk_size: int = 5  # 4..10 pages per RHP chunk
+    chunk_overlap: int = 1
+    chunk_workers: int = 4  # 3..4 threads, bounded for 2 GB RAM
+    chat_provider: str = "bedrock"  # SAAKSHYA_CHAT_PROVIDER: "bedrock" (only paid option) or "fake"
+    chat_max_cost_usd: str = "0.02"  # SAAKSHYA_CHAT_MAX_COST_USD: per-question worst-case cap
+    chat_max_output_tokens: int = 700  # SAAKSHYA_CHAT_MAX_OUTPUT_TOKENS
+    exhaustive_search: bool = False  # SAAKSHYA_EXHAUSTIVE_SEARCH=1 runs full-doc pass 2 + records dispositions
 
     @field_validator("jwt_secret", mode="before")
     @classmethod

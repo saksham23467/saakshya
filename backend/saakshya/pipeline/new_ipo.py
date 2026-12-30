@@ -69,7 +69,7 @@ class NewIpoRequest(BaseModel):
     offer_structure: OfferStructure
     bank_industry: str
     bid: str
-    provider: Literal["ollama", "gemini", "bedrock"]
+    provider: Literal["ollama", "gemini", "bedrock", "openai"]
 
     @field_validator("slug")
     @classmethod
@@ -440,6 +440,9 @@ def _stage_render(session: Session, settings: Settings, job, book, provider) -> 
     from saakshya.pipeline.render_job import render_outputs
 
     name = "none" if provider is not None else job.provider
+    if name == "openai":
+        # OpenAI is an extraction-only choice: the IC note narrative is never drafted by it.
+        name = settings.render_provider if settings.render_provider not in ("openai", "replay") else "bedrock"
     book.detail("render", "drafting the IC note narrative" if name != "none" else "writing outputs")
     ov = render_outputs(session, job.case_slug, provider_name=name, actor=job.created_by,
                         settings=settings)  # fmt: skip

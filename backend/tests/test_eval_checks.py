@@ -269,6 +269,7 @@ def test_audit_item_ok_and_broken(session, case):
     assert audit_item(session, case.id).status == "pass"
     from sqlalchemy import text
 
+    session.execute(text("DROP TRIGGER IF EXISTS audit_events_no_update"))
     session.execute(text("UPDATE audit_events SET actor = 'mallory' WHERE id = 1"))
     session.commit()
     assert audit_item(session, case.id).status == "fail"

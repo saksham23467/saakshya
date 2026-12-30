@@ -434,6 +434,27 @@ class OutputTransition(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
 
+class OverrideReversion(Base):
+    """A reviewer reverting one earlier override (see `saakshya.review_versions`). Append-only.
+    A reverted override is skipped when overrides are applied, so the decision before it (or
+    the extracted value) is in force again."""
+
+    __tablename__ = "override_reversions"
+    __table_args__ = (
+        UniqueConstraint("override_id", name="uq_reversion_override"),
+        CheckConstraint("length(trim(reason)) > 0", name="ck_reversion_reason"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), index=True)
+    override_id: Mapped[int] = mapped_column(ForeignKey("field_overrides.id"))
+    field_id: Mapped[str] = mapped_column(String(100))
+    period: Mapped[str | None] = mapped_column(String(20))
+    reason: Mapped[str] = mapped_column(Text)
+    actor: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+
 class Comment(Base):
     """A note a person left on a field, metric, rule, note section, exception or output.
     Append-only."""
@@ -459,6 +480,7 @@ class Comment(Base):
 
 
 for _table in (
+    AuditEvent.__table__,  # the hash chain: rows are never edited or removed (see audit.py)
     AnalysisRun.__table__,
     FactRow.__table__,
     MetricRow.__table__,
@@ -467,6 +489,7 @@ for _table in (
     ExceptionDismissal.__table__,
     OutputVersion.__table__,
     FieldOverride.__table__,
+    OverrideReversion.__table__,
     Comment.__table__,
     OutputTransition.__table__,
 ):

@@ -66,4 +66,16 @@ describe('CaseSummaryStrip', () => {
     expect(within(strip).queryByText(/595/)).not.toBeInTheDocument()
     expect(within(strip).queryByRole('link', { name: 'Regenerate' })).not.toBeInTheDocument()
   })
+
+  it('shows an unavailable application as not disclosed, without a currency unit or field ids', async () => {
+    const raw = 'Not available – field:issue.price_band_upper missing; field:issue.bid_lot missing; field:issue.price_band_upper missing'
+    serve({ ...policy, sizing: sizing(raw, 'Not available – no oversubscription assumption', raw) })
+    renderCaseTab(<CaseSummaryStrip kase={TONBO} />, 'reviewer')
+    const strip = await screen.findByRole('region', { name: 'Case summary' })
+    expect(await within(strip).findAllByText('Not disclosed in RHP')).toHaveLength(3)
+    expect(strip).not.toHaveTextContent('field:')
+    expect(strip).not.toHaveTextContent('Not available')
+    expect(strip).not.toHaveTextContent('₹ Not disclosed')
+    expect(strip).not.toHaveTextContent('crore')
+  })
 })

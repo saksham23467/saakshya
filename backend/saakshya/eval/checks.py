@@ -693,6 +693,14 @@ def audit_item(session: Session, case_id: int) -> ScoreItem:
     rid, rubric = "audit_chain", "Usability & auditability"
     label = "Hash-chained audit log verifies"
     rep = verify_chain(session, case_id)
+    if rep.ok and rep.status == "reanchored":
+        covered = ", ".join(str(b.event_id) for b in rep.breaks if b.covered_by is not None)
+        anchors = ", ".join(str(r.event_id) for r in rep.reanchors if r.valid)
+        return ScoreItem(rid, rubric, label,
+                         f"ok ({rep.checked} events); re-anchored at event {anchors}",
+                         "chain intact", "pass",
+                         f"removed events left breaks at {covered}; each is documented by the "
+                         "re-anchor event and every surviving event's hash recomputes")  # fmt: skip
     if rep.ok:
         return ScoreItem(rid, rubric, label, f"ok ({rep.checked} events)", "chain intact", "pass",
                          "every event's hash and link to its predecessor recomputed")  # fmt: skip

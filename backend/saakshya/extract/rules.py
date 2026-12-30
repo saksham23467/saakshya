@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from saakshya.catalog import FieldCatalog, FieldSpec, load_field_catalog
 from saakshya.domain import DocType, Unit
+from saakshya.extract.peers import parse_rhp_peer_table, peer_values
 from saakshya.extract.tables import (
     Column,
     cell_number,
@@ -36,8 +37,10 @@ from saakshya.models import Document, FieldCandidate, Page, SectionSpan
 from saakshya.parse.types import WordBox
 from saakshya.verify.gates import (
     Scale,
+    list_value_in_quote,
     normalise_text,
     quote_on_page,
+    strip_honorifics,
     to_canonical,
     value_in_quote,
 )
@@ -119,11 +122,17 @@ def _make(
     scale: Scale = "none",
     row_label: str | None = None,
     basis: str | None = None,
+    list_value: bool = False,
 ) -> FieldCandidate | None:
-    """A found candidate, or None when its own quote fails gate 1 or 2 (never emit those)."""
+    """A found candidate, or None when its own quote fails gate 1 or 2 (never emit those).
+    list_value: the value is a list of pieces of the quote (peer names, table rows), checked
+    piece by piece in order (see list_value_in_quote)."""
     if not quote_on_page(quote, page.text, ocr=page.is_scanned):
         return None
-    if not value_in_quote(value, spec.unit, quote, scale):
+    if list_value:
+        if spec.unit is not Unit.text or not list_value_in_quote(value, quote):
+            return None
+    elif not value_in_quote(value, spec.unit, quote, scale):
         return None
     return FieldCandidate(
         case_id=case_id,
@@ -371,7 +380,7 @@ def capital_structure(
 
 # --- restated_summary --------------------------------------------------------------------
 
-CASH_FLOW_PAGE = re.compile(r"statement of cash flows?|cash flow statement")
+CASH_FLOW_PAGE = re.compile(r"statement (?:of|for) cash flows?|cash flow statement")
 CASH_FLOW_FIELDS = {"financial.cash_from_operations", "financial.capex"}
 _AMOUNT_SCALES = {"none", "thousand", "lakh", "million", "crore"}
 
@@ -761,9 +770,9 @@ _ANCHOR_ALLOC = re.compile(
     re.IGNORECASE,
 )
 _ANCHOR_MF = re.compile(
-    rf"{_NUM}\s+Equity\s+Shares\s+\(i\.e\.\s+(\d{{1,3}}\.\d{{1,2}})%\s+of\s+the\s+total\s+allocation\s+to\s+"
-    r"Anchor\s+Investors\)\s+were\s+allocated\s+to\s+(\d{1,3})\s+domestic\s+Mutual\s+Funds\s+"
-    r"applied\s+through\s+a\s+total\s+of\s+(\d{1,4})\s+schemes",
+    rf"{_NUM}\s+Equity\s+Shares\s+\(i\.e\.,?\s+(\d{{1,3}}(?:\.\d{{1,2}})?)%\s+of\s+the\s+total\s+allocation\s+to\s+"
+    r"Anchor\s+Investors\)\s+were\s+allocated\s+to\s+(\d{1,3})\s+domestic\s+Mutual\s+Funds,?"
+    r"\s+(?:which\s+have\s+|having\s+)?applied\s+through\s+a\s+total\s+of\s+(\d{1,4})\s+schemes",
     re.IGNORECASE,
 )
 
@@ -801,24 +810,33 @@ def anchor_letter(
     # The allotment table numbers every anchor investor from 1. A later table on the
     # same page restarts at 1 (mutual-fund schemes); stop at that break. The count is
     # the last serial only when the run is exactly 1..N.
-    serials: list[tuple[int, Page, str]] = []
-    for page in _pages(session, document, None):
-        flat = _flat(page.text or "")
-        if "name of the anchor investor" not in flat.lower():
-            continue
-        for m in re.finditer(r"(?:^|\s)(\d{1,3})\.\s+[A-Z]", flat):
-            serials.append((int(m[1]), page, m[0].strip()))
-    run: list[tuple[int, Page, str]] = []
-    for n, page, quote in serials:
-        if not run:
-            if n != 1:
-                break
-            run.append((n, page, quote))
-            continue
-        if n == run[-1][0] + 1:
-            run.append((n, page, quote))
-            continue
-        break
+    def _collect_serials(rx: str) -> list[tuple[int, Page, str]]:
+        hits: list[tuple[int, Page, str]] = []
+        started = False
+        for page in _pages(session, document, None):
+            flat = _flat(page.text or "")
+            if "name of the anchor investor" in flat.lower():
+                started = True
+            if not started:
+                continue
+            for m in re.finditer(rx, flat):
+                hits.append((int(m[1]), page, m[0].strip()))
+        seq: list[tuple[int, Page, str]] = []
+        for n, page, quote in hits:
+            if not seq:
+                if n != 1:
+                    continue
+                seq.append((n, page, quote))
+                continue
+            if n == seq[-1][0] + 1:
+                seq.append((n, page, quote))
+                continue
+            break
+        return seq
+
+    run = _collect_serials(r"(?:^|\s)(\d{1,3})\.\s+[A-Z0-9]")
+    if len(run) < 2:
+        run = _collect_serials(r"(?:^|\s)(\d{1,3})\s+[A-Z]{2,}\b")
     if run and run[-1][0] == len(run):
         n, page, _serial = run[-1]
         # "43." is a list marker to gate 3, so the quote is the count itself and the
@@ -858,8 +876,15 @@ _RETAIL_PCT_TABLE = re.compile(
     r"not less than (\d+(?:\.\d+)?)%\s+of the Net Offer or Offer less allocation to QIBs and NIBs",
     re.IGNORECASE,
 )
+# The issuer's own incorporation sentence on the cover: "Our Company was (originally)
+# incorporated as ... certificate of incorporation dated <date>". The subject must be the
+# issuer ("Our Company" / "The Company" / "The Issuer"), so another entity's incorporation
+# on the history or group-company pages (e.g. "Tata Securities was originally incorporated
+# ... dated September 7, 1994") is never taken as the issuer's date. "Originally" is optional
+# because some covers say "Our Company was incorporated as ..." (Tata Capital, March 8, 1991).
 _INCORP = re.compile(
-    rf"originally incorporated as .{{0,220}}?certificate of incorporation dated "
+    rf"(?:our|the)\s+(?:company|issuer)\s+was\s+(?:originally\s+)?incorporated\s+"
+    rf"(?:as\s+)?.{{0,220}}?certificate of incorporation dated "
     rf"({_MONTH})\s+(\d{{1,2}}),\s+(\d{{4}})",
     re.IGNORECASE,
 )
@@ -1105,6 +1130,145 @@ def offer_facts(
     return _consistent(out, _numeric_field(cat))
 
 
+# --- promoters_cover ---------------------------------------------------------------------------
+
+# SEBI ICDR Schedule VI puts "OUR PROMOTER(S): <names>" on the cover of every RHP. The line can
+# wrap, and the cover goes on with a heading (in capitals too), so a wrapped line is taken only
+# while it still looks like part of a name list.
+_PROMOTERS_COVER = re.compile(
+    r"^\W*OUR\s+PROMOTERS?\s*[:\-\u2013\u2014]\s*(\S.*?)\s*$", re.IGNORECASE
+)
+_COVER_PAGES = 3
+_COVER_MAX_WRAPS = 3
+_COVER_HEADING_WORDS = frozenset({
+    "details", "offer", "issue", "initial", "public", "type", "fresh", "size", "eligibility",
+    "risk", "risks", "book", "lead", "manager", "managers", "registrar", "price", "band", "bid",
+    "prospectus", "notice", "general", "sebi", "bse", "nse", "listing", "company", "contact",
+    "tel", "email", "website", "cin", "issuer",
+})  # fmt: skip
+_COVER_NAME_LINE = re.compile(
+    r"^[^\W\d_][^\W\d_ .,&'\u2019\-]*(?:[ .,&'\u2019\-]+[^\W\d_.,&'\u2019\-]+)*[.,]?$"
+)
+_COVER_NO_PROMOTER = re.compile(
+    r"not\s+applicable|\bnil\b|\bnone\b|identifiable|professionally|\[\W*\]|\u25cf", re.IGNORECASE
+)
+_COVER_KEEP = {"llp": "LLP", "and": "and", "of": "of", "&": "&"}
+
+
+def _cover_name_case(s: str) -> str:
+    """ANKIT KUMAR -> Ankit Kumar, LG ELECTRONICS INC. -> LG Electronics Inc.;
+    text that already has lower-case letters stays as written."""
+    if any(ch.islower() for ch in s):
+        return s
+    from saakshya.extract.guards import smart_title
+
+    return smart_title(s)
+
+
+def _cover_wraps(line: str) -> bool:
+    """Is this cover line more of the name list (short, names only, not a cover heading)?"""
+    words = re.findall(r"[^\W\d_]+", line.casefold())
+    if not words or len(line.split()) > 8 or _COVER_HEADING_WORDS.intersection(words):
+        return False
+    return bool(_COVER_NAME_LINE.match(line))
+
+
+def promoters_cover(
+    session: Session,
+    case_id: int,
+    document: Document,
+    *,
+    catalog: FieldCatalog | None = None,
+    run_id: str = "",
+) -> list[FieldCandidate]:
+    """The promoters named on the RHP cover ("OUR PROMOTERS: A, B AND C", pages 1-3). The quote
+    is the cover line as printed (wrapped lines joined); the value is the names without titles,
+    in title case, with the RHP's own "," / "and" separators. "Not applicable", a placeholder
+    or a no-identifiable-promoter statement emits nothing, and so do two different readings."""
+    if not _is_rhp(document):
+        return []
+    cat = catalog or _default_catalog()
+    out: list[FieldCandidate] = []
+    for page in _pages(session, document, None):
+        if page.page_no > _COVER_PAGES:
+            continue
+        lines = [ln.strip() for ln in (page.text or "").splitlines()]
+        for i, ln in enumerate(lines):
+            m = _PROMOTERS_COVER.match(ln)
+            if m is None:
+                continue
+            quote = ln[ln.casefold().index("our") :]
+            names = m[1]
+            for nxt in lines[i + 1 : i + 1 + _COVER_MAX_WRAPS]:
+                if not nxt or not _cover_wraps(nxt):
+                    break
+                names = f"{names} {nxt}"
+                quote = f"{quote} {nxt}"
+            raw = names.strip(" ,;")
+            if raw.endswith(".") and not re.search(r"\b(?:inc|ltd|pvt|pte|co|corp|llp)\.$", raw, re.IGNORECASE):
+                raw = raw.rstrip(".")
+            if not raw or _COVER_NO_PROMOTER.search(raw) or not re.search(r"[^\W\d_]", raw):
+                continue
+            # Titles are dropped when the value still sits inside the quote (gate 2); a title
+            # in the middle of the list ("MR. A, DR. B") would break that, so it is kept then.
+            cleaned_hon = strip_honorifics(raw).strip(" ,;")
+            if cleaned_hon.endswith(".") and not re.search(r"\b(?:inc|ltd|pvt|pte|co|corp|llp)\.$", cleaned_hon, re.IGNORECASE):
+                cleaned_hon = cleaned_hon.rstrip(".")
+            for value in (cleaned_hon, raw):
+                if value and value_in_quote(_cover_name_case(value), Unit.text, quote):
+                    break
+            else:
+                continue
+            c = _make(
+                case_id=case_id, document=document, spec=cat.get("issuer.promoters"), page=page,
+                value=_cover_name_case(value), quote=quote.strip(), name="promoters_cover",
+                run_id=run_id,
+            )  # fmt: skip
+            if c is not None:
+                out.append(c)
+    return _consistent(out, _numeric_field(cat))
+
+
+# --- peers_rhp ---------------------------------------------------------------------------------
+
+
+def peers_rhp(
+    session: Session,
+    case_id: int,
+    document: Document,
+    *,
+    catalog: FieldCatalog | None = None,
+    run_id: str = "",
+) -> list[FieldCandidate]:
+    """The RHP's "Comparison of accounting ratios with listed industry peers" (Basis for Offer
+    Price): the peer names, the table rows (face value, EPS, P/E, RoNW, NAV; "NA" kept as
+    printed) and the peers' RoNW. One contiguous quote holds the header and every row. A table
+    that cannot be read whole (unknown columns, rows of different width, cut off at the page
+    end) emits nothing, and so do two different tables."""
+    if not _is_rhp(document):
+        return []
+    cat = catalog or _default_catalog()
+    known = {s.id for s in cat.fields}
+    out: list[FieldCandidate] = []
+    for pool in (_pages(session, document, ["basis_for_offer_price"]), None):
+        for page in pool if pool is not None else _pages(session, document, None):
+            table = parse_rhp_peer_table(_flat(page.text or ""))
+            if table is None:
+                continue
+            for fid, value in peer_values(table).items():
+                if fid not in known:
+                    continue
+                c = _make(
+                    case_id=case_id, document=document, spec=cat.get(fid), page=page, value=value,
+                    quote=table.quote, name="peers_rhp", run_id=run_id, list_value=True,
+                )  # fmt: skip
+                if c is not None:
+                    out.append(c)
+        if out:
+            break
+    return _consistent(out, _numeric_field(cat))
+
+
 # --- rating_rationale ------------------------------------------------------------------------
 
 _LT_RATING = re.compile(
@@ -1175,7 +1339,14 @@ def borrowings_v2(*args, **kwargs):
     return _run(*args, **kwargs)
 
 
+def nbfc_borrowings(*args, **kwargs):
+    from saakshya.extract.nbfc_borrowings import nbfc_borrowings as _run
+
+    return _run(*args, **kwargs)
+
+
 RULE_EXTRACTORS: dict[str, RuleExtractor] = {
+    "nbfc_borrowings": nbfc_borrowings,
     "the_offer": the_offer,
     "capital_structure": capital_structure,
     "restated_summary": restated_summary,
@@ -1188,6 +1359,8 @@ RULE_EXTRACTORS: dict[str, RuleExtractor] = {
     "business_profile": business_profile,
     "period_rows": period_rows,
     "offer_facts": offer_facts,
+    "promoters_cover": promoters_cover,
+    "peers_rhp": peers_rhp,
     "rating_rationale": rating_rationale,
     "borrowings_v2": borrowings_v2,
     "market_web": market_web,

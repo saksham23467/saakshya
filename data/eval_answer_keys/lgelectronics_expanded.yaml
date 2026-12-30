@@ -1,0 +1,1018 @@
+# SEPARATE EVALUATION-ONLY ANSWER KEY FOR LG ELECTRONICS INDIA LIMITED (never read by extraction)
+# Built directly from original public filings (rhp.pdf, nse_post_anchor_parameters.pdf, rating_rationale_crisil.pdf); all entries have verified_by: null (not human-verified).
+case: lgelectronics
+entries:
+- field_id: issuer.legal_name
+  value: LG Electronics India Limited
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: 'Offer LG ELECTRONICS INDIA LIMITED CORPORATE IDENTITY NUMBER: U32107DL1997PLC220109
+    REGISTERED OFFICE CORPORATE'
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issuer.cin
+  value: U32107DL1997PLC220109
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: 'CORPORATE IDENTITY NUMBER: U32107DL1997PLC220109 REGISTERED OFFICE CORPORATE
+    OFFICE'
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issuer.incorporation_date
+  value: '1997-01-20'
+  unit: date
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 3
+  quote: Our Company was incorporated on January 20, 1997 as a private limited company
+    under the Companies Act, 1956, with the name “LG
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issuer.registered_office
+  value: A 24/6, Mohan Cooperative Industrial Estate, Mathura Road, New Delhi 110
+    044, Delhi, India
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: WEBSITE A 24/6, Mohan Cooperative Industrial Estate, Mathura Road, New Delhi
+    110 044, Delhi, India 16th - 20th Floor, C-001, Tower D, KP Tower, Sector 16B,
+    Noida 201 301,
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issuer.promoters
+  value: LG Electronics Inc.
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: 'OUR PROMOTER: LG ELECTRONICS INC. DETAILS OF THE OFFER TO PUBLIC TYPE FRESH
+    ISSUE SIZE OFFER'
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issuer.listing_exchanges
+  value: BSE Limited, National Stock Exchange of India Limited
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: are proposed to be listed on the stock exchanges being BSE Limited (“BSE”)
+    and National Stock Exchange of India Limited (“NSE”, and together with the BSE,
+    the “Stock Exchanges”). For the
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issue.issue_type
+  value: Offer for Sale
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: FRESH ISSUE SIZE OFFER FOR SALE SIZE TOTAL OFFER SIZE ELIGIBILITY AND SHARE
+    RESERVATION AMONG ELIGIBLE EMPLOYEES, QIBS, NIIS AND
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issue.face_value
+  value: '10'
+  unit: INR_per_share
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: equity shares of face value of ₹ 10 each aggregating up to ₹ [●] million
+    Up to 101,815,859 equity
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issue.total_issue_shares
+  value: '101815859'
+  unit: shares
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: Up to 101,815,859 equity shares of face value of ₹ 10 each aggregating up
+    to ₹ [●] million Up to
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issue.ofs_shares
+  value: '101815859'
+  unit: shares
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: Up to 101,815,859 equity shares of face value of ₹ 10 each aggregating up
+    to ₹ [●] million Up to
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issue.selling_shareholders
+  value: LG Electronics Inc.
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 1
+  quote: SHARE (₹)(1) LG Electronics Inc. Promoter Selling Shareholder Up to 101,815,859
+    equity shares of face value of ₹ 10 each 1.66 (1) As
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issue.registrar
+  value: KFin Technologies Limited
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 2
+  quote: KFin Technologies Limited M Murali Krishna +91 40 6716 2222/ 1800 309 4001
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issue.anchor_bid_date
+  value: '2025-10-06'
+  unit: date
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 2
+  quote: INVESTOR BIDDING DATE(1) Monday, October 6, 2025 BID/OFFER OPENS ON Tuesday,
+    October 7, 2025
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issue.bid_open_date
+  value: '2025-10-07'
+  unit: date
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 2
+  quote: BID/OFFER OPENS ON Tuesday, October 7, 2025 BID/OFFER CLOSES ON Thursday,
+    October 9, 2025
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issue.bid_close_date
+  value: '2025-10-09'
+  unit: date
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 2
+  quote: CLOSES ON Thursday, October 9, 2025 (1)Our Company, in consultation with
+    the BRLMs,
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issue.price_band_lower
+  value: '1080'
+  unit: INR_per_share
+  period: null
+  doc_type: exchange_filing
+  scale: none
+  page: 1
+  quote: per Equity Share Price Range Rs. 1080 to Rs. 1140 per Equity Share Discount
+    Rs. 108 per Equity Share to Eligible Employees Lot size 13 Equity shares and in
+    multiples
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issue.price_band_upper
+  value: '1140'
+  unit: INR_per_share
+  period: null
+  doc_type: exchange_filing
+  scale: none
+  page: 1
+  quote: per Equity Share Price Range Rs. 1080 to Rs. 1140 per Equity Share Discount
+    Rs. 108 per Equity Share to Eligible Employees Lot size 13 Equity shares and in
+    multiples
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issue.bid_lot
+  value: '13'
+  unit: shares
+  period: null
+  doc_type: exchange_filing
+  scale: none
+  page: 1
+  quote: Share to Eligible Employees Lot size 13 Equity shares and in multiples thereof
+    Minimum Order Size 13 Equity Shares Tick size Re.1 Subcategories FI, IC, MF, FII,
+    OTH, CO,
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issue.employee_discount
+  value: '108'
+  unit: INR_per_share
+  period: null
+  doc_type: exchange_filing
+  scale: none
+  page: 1
+  quote: to Rs. 1140 per Equity Share Discount Rs. 108 per Equity Share to Eligible
+    Employees Lot size 13 Equity shares and in multiples thereof Minimum Order Size
+    13 Equity Shares Tick size
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issue.employee_reservation
+  value: '210728'
+  unit: shares
+  period: null
+  doc_type: exchange_filing
+  scale: none
+  page: 1
+  quote: Portion aggregating up to 2,10,728 Equity Shares and Anchor investor portion
+    of 3,04,81,539 Equity Shares) Face Value Rs.10 per Equity Share Price Range Rs.
+    1080 to
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: anchor.anchor_portion_shares
+  value: '30481539'
+  unit: shares
+  period: null
+  doc_type: exchange_filing
+  scale: none
+  page: 1
+  quote: Anchor investor portion of 3,04,81,539 Equity Shares) Face Value Rs.10 per
+    Equity Share Price Range Rs. 1080 to Rs. 1140 per Equity Share Discount Rs. 108
+    per Equity Share
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: rating.rating
+  value: CRISIL AAA/Stable/CRISIL A1+
+  unit: text
+  period: null
+  doc_type: rating_rationale
+  scale: none
+  page: 1
+  quote: Ratings reaffirmed at 'CRISIL AAA/Stable/CRISIL A1+' Rating Action Total
+    Bank Loan Facilities Rated Rs.618.27 Crore Long Term Rating CRISIL AAA/Stable
+    (Reaffirmed) Short
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: rating.rating_agency
+  value: CRISIL Ratings Limited
+  unit: text
+  period: null
+  doc_type: rating_rationale
+  scale: none
+  page: 1
+  quote: None of the Directors on CRISIL Ratings Limited’s Board are members of rating
+    committee and thus do not participate in discussion or assignment of any ratings.
+    The
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: rating.rating_outlook
+  value: Stable
+  unit: text
+  period: null
+  doc_type: rating_rationale
+  scale: none
+  page: 1
+  quote: Ratings reaffirmed at 'CRISIL AAA/Stable/CRISIL A1+' Rating Action Total
+    Bank Loan Facilities Rated Rs.618.27 Crore Long Term Rating CRISIL AAA/Stable
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: rating.rating_date
+  value: '2024-10-04'
+  unit: date
+  period: null
+  doc_type: rating_rationale
+  scale: none
+  page: 1
+  quote: Rating Rationale October 04, 2024 | Mumbai L G Electronics India Private
+    Limited Ratings reaffirmed at 'CRISIL AAA/Stable/CRISIL A1+' Rating Action
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.revenue_from_operations
+  value: '6262.938'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: A. Continuing operations Revenue from operations 62,629.38 64,087.97 243,666.38
+    213,520.00 198,645.93 Other income 744.26 580.00 2,639.90 2,051.18 2,439.91 Total
+    income
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.revenue_from_operations
+  value: '24366.638'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: 62,629.38 64,087.97 243,666.38 213,520.00 198,645.93 Other income 744.26
+    580.00 2,639.90 2,051.18 2,439.91 Total income 63,373.64 64,667.97
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.revenue_from_operations
+  value: '21352.000'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: 64,087.97 243,666.38 213,520.00 198,645.93 Other income 744.26 580.00 2,639.90
+    2,051.18 2,439.91 Total income 63,373.64 64,667.97 246,306.28
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.revenue_from_operations
+  value: '19864.593'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: 243,666.38 213,520.00 198,645.93 Other income 744.26 580.00 2,639.90 2,051.18
+    2,439.91 Total income 63,373.64 64,667.97 246,306.28 215,571.18
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.total_income
+  value: '6337.364'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: 2,439.91 Total income 63,373.64 64,667.97 246,306.28 215,571.18 201,085.84
+    Expenses Cost of materials consumed 39,313.92 34,312.38 147,405.50
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.total_income
+  value: '24630.628'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: income 63,373.64 64,667.97 246,306.28 215,571.18 201,085.84 Expenses Cost
+    of materials consumed 39,313.92 34,312.38 147,405.50 129,160.49 123,608.20
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.total_income
+  value: '21557.118'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: 64,667.97 246,306.28 215,571.18 201,085.84 Expenses Cost of materials consumed
+    39,313.92 34,312.38 147,405.50 129,160.49 123,608.20 Purchases of
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.total_income
+  value: '20108.584'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: 246,306.28 215,571.18 201,085.84 Expenses Cost of materials consumed 39,313.92
+    34,312.38 147,405.50 129,160.49 123,608.20 Purchases of stock-in-trade
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.pat
+  value: '513.255'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: from continuing operations 5,132.55 6,796.46 22,033.48 15,110.68 13,480.20
+    B. Discontinued operations Loss from discontinued operations before tax - - -
+    -
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.pat
+  value: '2203.348'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: operations 5,132.55 6,796.46 22,033.48 15,110.68 13,480.20 B. Discontinued
+    operations Loss from discontinued operations before tax - - - - (42.00) Tax
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.pat
+  value: '1511.068'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: 5,132.55 6,796.46 22,033.48 15,110.68 13,480.20 B. Discontinued operations
+    Loss from discontinued operations before tax - - - - (42.00) Tax expense of
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.pat
+  value: '1344.930'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: 6,796.46 22,033.48 15,110.68 13,449.30 Other Comprehensive Income Items that
+    will not be reclassified to profit or loss - Remeasurement of post-employment
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.total_expenses
+  value: '5645.409'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: 31,380.49 Total expenses 56,454.09 55,543.87 216,675.17 195,200.01 182,882.55
+    Profit before tax from continuing operations 6,919.55 9,124.10 29,631.11
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.total_expenses
+  value: '21667.517'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: expenses 56,454.09 55,543.87 216,675.17 195,200.01 182,882.55 Profit before
+    tax from continuing operations 6,919.55 9,124.10 29,631.11 20,371.17 18,203.29
+    Tax
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.total_expenses
+  value: '19520.001'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: 55,543.87 216,675.17 195,200.01 182,882.55 Profit before tax from continuing
+    operations 6,919.55 9,124.10 29,631.11 20,371.17 18,203.29 Tax expense -
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.total_expenses
+  value: '18288.255'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: 216,675.17 195,200.01 182,882.55 Profit before tax from continuing operations
+    6,919.55 9,124.10 29,631.11 20,371.17 18,203.29 Tax expense - Current tax
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.finance_costs
+  value: '8.503'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: 9,627.94 8,868.24 7,991.56 Finance costs 85.03 69.35 306.46 285.05 225.84
+    Depreciation and amortisation expense 902.41 967.21 3,803.57 3,643.69 3,003.93
+    Other
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.finance_costs
+  value: '30.646'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: Finance costs 85.03 69.35 306.46 285.05 225.84 Depreciation and amortisation
+    expense 902.41 967.21 3,803.57 3,643.69 3,003.93 Other expenses 10,099.34
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.finance_costs
+  value: '28.505'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: costs 85.03 69.35 306.46 285.05 225.84 Depreciation and amortisation expense
+    902.41 967.21 3,803.57 3,643.69 3,003.93 Other expenses 10,099.34
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.finance_costs
+  value: '22.584'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: 85.03 69.35 306.46 285.05 225.84 Depreciation and amortisation expense 902.41
+    967.21 3,803.57 3,643.69 3,003.93 Other expenses 10,099.34 9,275.05
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.depreciation
+  value: '90.241'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: and amortisation expense 902.41 967.21 3,803.57 3,643.69 3,003.93 Other expenses
+    10,099.34 9,275.05 37,136.32 33,101.25 31,380.49 Total expenses
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.depreciation
+  value: '380.357'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: expense 902.41 967.21 3,803.57 3,643.69 3,003.93 Other expenses 10,099.34
+    9,275.05 37,136.32 33,101.25 31,380.49 Total expenses 56,454.09 55,543.87
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.depreciation
+  value: '364.369'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: 902.41 967.21 3,803.57 3,643.69 3,003.93 Other expenses 10,099.34 9,275.05
+    37,136.32 33,101.25 31,380.49 Total expenses 56,454.09 55,543.87 216,675.17
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.depreciation
+  value: '300.393'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 110
+  quote: 967.21 3,803.57 3,643.69 3,003.93 Other expenses 10,099.34 9,275.05 37,136.32
+    33,101.25 31,380.49 Total expenses 56,454.09 55,543.87 216,675.17
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.cash_and_equivalents
+  value: '4574.925'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: Cash and cash equivalents 45,749.25 36,060.72 37,414.73 22,226.05 27,625.88
+    (iii) Loans 27.66 19.83 30.65 18.17 20.56 (iv) Other financial assets 1,329.97
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.cash_and_equivalents
+  value: '3741.473'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: 45,749.25 36,060.72 37,414.73 22,226.05 27,625.88 (iii) Loans 27.66 19.83
+    30.65 18.17 20.56 (iv) Other financial assets 1,329.97 1,729.08 1,605.02
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.cash_and_equivalents
+  value: '2222.605'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: 36,060.72 37,414.73 22,226.05 27,625.88 (iii) Loans 27.66 19.83 30.65 18.17
+    20.56 (iv) Other financial assets 1,329.97 1,729.08 1,605.02 929.78
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.cash_and_equivalents
+  value: '2762.588'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: 37,414.73 22,226.05 27,625.88 (iii) Loans 27.66 19.83 30.65 18.17 20.56 (iv)
+    Other financial assets 1,329.97 1,729.08 1,605.02 929.78 612.65 (c)
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.inventories
+  value: '3029.297'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: assets (a) Inventories 30,292.97 22,570.63 30,314.55 23,974.18 26,410.30
+    (b) Financial assets (i) Trade receivables 14,983.65 12,324.03 23,611.71
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.inventories
+  value: '3031.455'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: 30,292.97 22,570.63 30,314.55 23,974.18 26,410.30 (b) Financial assets (i)
+    Trade receivables 14,983.65 12,324.03 23,611.71 17,970.21 14,995.30 (ii)
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.inventories
+  value: '2397.418'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: 22,570.63 30,314.55 23,974.18 26,410.30 (b) Financial assets (i) Trade receivables
+    14,983.65 12,324.03 23,611.71 17,970.21 14,995.30 (ii) Cash and
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.inventories
+  value: '2641.030'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: 30,314.55 23,974.18 26,410.30 (b) Financial assets (i) Trade receivables
+    14,983.65 12,324.03 23,611.71 17,970.21 14,995.30 (ii) Cash and cash
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.trade_receivables
+  value: '1498.365'
+  unit: INR_crore
+  period: Q1FY2026
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: assets (i) Trade receivables 14,983.65 12,324.03 23,611.71 17,970.21 14,995.30
+    (ii) Cash and cash equivalents 45,749.25 36,060.72 37,414.73 22,226.05
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.trade_receivables
+  value: '2361.171'
+  unit: INR_crore
+  period: FY2025
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: 14,983.65 12,324.03 23,611.71 17,970.21 14,995.30 (ii) Cash and cash equivalents
+    45,749.25 36,060.72 37,414.73 22,226.05 27,625.88 (iii) Loans 27.66
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.trade_receivables
+  value: '1797.021'
+  unit: INR_crore
+  period: FY2024
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: 12,324.03 23,611.71 17,970.21 14,995.30 (ii) Cash and cash equivalents 45,749.25
+    36,060.72 37,414.73 22,226.05 27,625.88 (iii) Loans 27.66 19.83
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.trade_receivables
+  value: '1499.530'
+  unit: INR_crore
+  period: FY2023
+  doc_type: rhp
+  scale: million
+  page: 108
+  quote: 23,611.71 17,970.21 14,995.30 (ii) Cash and cash equivalents 45,749.25 36,060.72
+    37,414.73 22,226.05 27,625.88 (iii) Loans 27.66 19.83 30.65 18.17
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.eps_basic
+  value: '7.56'
+  unit: INR_per_share
+  period: Q1FY2026
+  doc_type: rhp
+  scale: none
+  page: 139
+  quote: 'months ended June 30, 2025# 7.56 7.56 Three months ended June 30, 2024#
+    10.01 10.01 #Not annualised Notes: 1. Weighted average = Aggregate of year-wise'
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.eps_basic
+  value: '32.46'
+  unit: INR_per_share
+  period: FY2025
+  doc_type: rhp
+  scale: none
+  page: 139
+  quote: (in ₹) Weight March 31, 2025 32.46 32.46 3 March 31, 2024 22.26 22.26 2 March
+    31, 2023 19.81 19.81 1 Weighted Average 26.95 26.95 - Three months ended
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.eps_basic
+  value: '22.26'
+  unit: INR_per_share
+  period: FY2024
+  doc_type: rhp
+  scale: none
+  page: 139
+  quote: 32.46 32.46 3 March 31, 2024 22.26 22.26 2 March 31, 2023 19.81 19.81 1 Weighted
+    Average 26.95 26.95 - Three months ended June 30, 2025# 7.56 7.56 Three
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.eps_basic
+  value: '19.81'
+  unit: INR_per_share
+  period: FY2023
+  doc_type: rhp
+  scale: none
+  page: 139
+  quote: 22.26 22.26 2 March 31, 2023 19.81 19.81 1 Weighted Average 26.95 26.95 -
+    Three months ended June 30, 2025# 7.56 7.56 Three months ended June 30, 2024#
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.eps_diluted
+  value: '7.56'
+  unit: INR_per_share
+  period: Q1FY2026
+  doc_type: rhp
+  scale: none
+  page: 139
+  quote: 'months ended June 30, 2025# 7.56 7.56 Three months ended June 30, 2024#
+    10.01 10.01 #Not annualised Notes: 1. Weighted average = Aggregate of year-wise'
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.eps_diluted
+  value: '32.46'
+  unit: INR_per_share
+  period: FY2025
+  doc_type: rhp
+  scale: none
+  page: 139
+  quote: (in ₹) Weight March 31, 2025 32.46 32.46 3 March 31, 2024 22.26 22.26 2 March
+    31, 2023 19.81 19.81 1 Weighted Average 26.95 26.95 - Three months ended
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.eps_diluted
+  value: '22.26'
+  unit: INR_per_share
+  period: FY2024
+  doc_type: rhp
+  scale: none
+  page: 139
+  quote: 32.46 32.46 3 March 31, 2024 22.26 22.26 2 March 31, 2023 19.81 19.81 1 Weighted
+    Average 26.95 26.95 - Three months ended June 30, 2025# 7.56 7.56 Three
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.eps_diluted
+  value: '19.81'
+  unit: INR_per_share
+  period: FY2023
+  doc_type: rhp
+  scale: none
+  page: 139
+  quote: 22.26 22.26 2 March 31, 2023 19.81 19.81 1 Weighted Average 26.95 26.95 -
+    Three months ended June 30, 2025# 7.56 7.56 Three months ended June 30, 2024#
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.ronw
+  value: '7.96'
+  unit: percent
+  period: Q1FY2026
+  doc_type: rhp
+  scale: none
+  page: 139
+  quote: 'period ended June 30, 2025# 7.96 Three month period ended June 30, 2024#
+    15.39 # Not annualised 1. Return on Net Worth (RoNW) %= Profit for the year'
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.ronw
+  value: '37.13'
+  unit: percent
+  period: FY2025
+  doc_type: rhp
+  scale: none
+  page: 139
+  quote: (%) Weight March 31, 2025 37.13 3 March 31, 2024 40.45 2 March 31, 2023 31.13
+    1 Weighted Average (of the above three Financial Years) 37.24 - Three
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.ronw
+  value: '40.45'
+  unit: percent
+  period: FY2024
+  doc_type: rhp
+  scale: none
+  page: 139
+  quote: 2025 37.13 3 March 31, 2024 40.45 2 March 31, 2023 31.13 1 Weighted Average
+    (of the above three Financial Years) 37.24 - Three month period ended June
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.ronw
+  value: '31.13'
+  unit: percent
+  period: FY2023
+  doc_type: rhp
+  scale: none
+  page: 139
+  quote: 2024 40.45 2 March 31, 2023 31.13 1 Weighted Average (of the above three
+    Financial Years) 37.24 - Three month period ended June 30, 2025# 7.96 Three
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.nav_per_share
+  value: '94.99'
+  unit: INR_per_share
+  period: Q1FY2026
+  doc_type: rhp
+  scale: none
+  page: 140
+  quote: '87.42 As on June 30, 2025 94.99 After the Offer# - At Floor Price [●] -
+    At Cap Price [●] At Offer Price [●] #To be updated on finalisation of the'
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: financial.nav_per_share
+  value: '87.42'
+  unit: INR_per_share
+  period: FY2025
+  doc_type: rhp
+  scale: none
+  page: 140
+  quote: '(in ₹) As on March 31, 2025 87.42 As on June 30, 2025 94.99 After the Offer#
+    - At Floor Price [●] - At Cap Price [●] At Offer Price [●] #To be updated'
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: valuation.industry_pe_highest
+  value: '65.59'
+  unit: ratio
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 139
+  quote: 'ratio Particulars P/E Ratio Highest 65.59 Lowest 43.53 Average 56.49 Notes:
+    (1) The industry high and low has been considered from the industry peer set.
+    The'
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: valuation.industry_pe_lowest
+  value: '43.53'
+  unit: ratio
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 139
+  quote: 'P/E Ratio Highest 65.59 Lowest 43.53 Average 56.49 Notes: (1) The industry
+    high and low has been considered from the industry peer set. The industry'
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: valuation.industry_pe_average
+  value: '56.49'
+  unit: ratio
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 139
+  quote: 'Highest 65.59 Lowest 43.53 Average 56.49 Notes: (1) The industry high and
+    low has been considered from the industry peer set. The industry composite has
+    been'
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: valuation.peer_names
+  value: Havells, Voltas, Whirlpool, Blue Star
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: 140
+  quote: '[●] Listed peers Havells 1 1,506.60 217,780.60 23.49 23.48 133.05 64.14
+    17.63 944.95 Voltas 1 1,339.70 154,127.90 25.43 25.43 197.66 52.68 12.76 443.29
+    Whirlpool 10 1,232.00 79,193.70 28.30 28.30 314.52 43.53 9.09 156.31 Blue Star
+    2 1,886.35 119,676.50 28.76 28.76 149.19 65.59 19.27'
+  expected_status: found
+  verified_by: null
+  verified_at: null
+- field_id: issue.fresh_issue_size
+  value: null
+  unit: INR_crore
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: not_applicable
+  verified_by: null
+  verified_at: null
+  reason: 100% Offer for Sale; no Fresh Issue
+- field_id: issue.fresh_issue_shares
+  value: null
+  unit: shares
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: not_applicable
+  verified_by: null
+  verified_at: null
+  reason: 100% Offer for Sale; no Fresh Issue
+- field_id: objects.total_proceeds_utilisation
+  value: null
+  unit: INR_crore
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: not_applicable
+  verified_by: null
+  verified_at: null
+  reason: 100% Offer for Sale; Company receives no Offer proceeds
+- field_id: issue.sme_market_maker
+  value: null
+  unit: text
+  period: null
+  doc_type: rhp
+  scale: none
+  page: null
+  quote: null
+  expected_status: not_applicable
+  verified_by: null
+  verified_at: null
+  reason: Mainboard IPO; SME market maker does not apply

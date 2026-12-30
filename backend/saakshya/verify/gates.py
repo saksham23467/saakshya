@@ -246,6 +246,34 @@ def _text_in_quote(value: str, quote: str) -> bool:
     return re.search(rf"(?<![\w+\-]){re.escape(v)}(?![\w+\-])", q, flags) is not None
 
 
+_LIST_SPLIT = re.compile(r"\s*\|\s*|;\s+|,\s+")
+_LIST_KEY = re.compile(r"^(?:FV|EPS|EPS_B|EPS_D|P/E|RoNW|NAV)=")
+
+
+def list_value_in_quote(value: str, quote: str) -> bool:
+    """Gate 2 for a list-valued text read (the peer-comparison fields, read by a rule extractor
+    only): the value is a list of names and cells ("A, B", "A | P/E=1; B | P/E=2"), and every
+    piece, once a "KEY=" prefix is dropped, must sit in the quote at token boundaries, in the
+    order given. The quote is one contiguous piece of the page, so the pieces cannot be joined
+    from different places; nothing is added that the quote does not print."""
+    q = normalise_text(quote)
+    pos = 0
+    pieces = 0
+    for raw in _LIST_SPLIT.split(value):
+        piece = normalise_text(_LIST_KEY.sub("", raw.strip()))
+        if not piece:
+            return False
+        # a number must not be cut out of a longer one ("1" in "3.1" or "12.5")
+        pre = r"(?<![\w+\-.,])" if piece[0].isdigit() else r"(?<![\w+\-])"
+        post = r"(?![\w+\-]|[.,]\d)" if piece[-1].isdigit() else r"(?![\w+\-])"
+        m = re.compile(rf"{pre}{re.escape(piece)}{post}").search(q, pos)
+        if m is None:
+            return False
+        pos = m.end()
+        pieces += 1
+    return pieces > 0
+
+
 def value_in_quote(value: str, unit: Unit, quote: str, scale: Scale = "none") -> bool:
     """Gate 2. Numeric: value equals some number in the quote after scaling, exactly.
     Date: day, month and year all present. Text: normalised substring."""

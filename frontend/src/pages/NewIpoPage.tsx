@@ -48,11 +48,12 @@ const OFFERS: Array<[OfferStructure, string]> = [
   ['fresh_only', 'Fresh issue only'],
   ['ofs_only', 'Offer for sale only'],
 ]
-const PROVIDER_LABEL: Record<ProviderName, string> = { bedrock: 'Amazon Bedrock (Qwen)', ollama: 'Ollama (local)', gemini: 'Gemini' }
+const PROVIDER_LABEL: Record<ProviderName, string> = { bedrock: 'Amazon Bedrock (Qwen)', ollama: 'Ollama (local)', gemini: 'Gemini', openai: 'OpenAI (GPT-5.5)' }
 const PROVIDER_NOTE: Record<ProviderName, string> = {
   bedrock: 'Open-weight Qwen on Amazon Bedrock in the bank’s own AWS account. Only the public prospectus is sent; the bank’s files never are.',
   ollama: 'Runs on this machine. Nothing leaves it.',
   gemini: 'Only the public prospectus is sent; the bank’s files never are.',
+  openai: 'GPT-5.5 extracts the facts: higher accuracy on complex filings (about 7 minutes per run). The IC note is still drafted on Amazon Bedrock. Only the public prospectus is sent; the bank’s files never are.',
 }
 
 function Shell({ children }: { children: React.ReactNode }) {

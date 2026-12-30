@@ -64,6 +64,16 @@ const whatIf: PolicyReport = {
 function mockApi(report: PolicyReport) {
   mocked.mockImplementation(async (path: string) => {
     if (path === '/cases/tonbo/policy') return report
+    if (path === '/cases/tonbo/policy/status')
+      return {
+        case: 'tonbo', analysis_id: 'a1', latest_output: null, provisional: false, overall: 'MANUAL_REVIEW',
+        if_unblocked: 'PASS', engine_conclusion: 'BLOCKED',
+        counts: { PASS: 3, FAIL: 0, CONDITIONAL: 0, MANUAL_REVIEW: 1 },
+        manual_review_rules: ['IP/EQ/4.2.1'], failed_rules: [], conditional_rules: [], open_hard_blocks: [],
+        rules: [{ rule_id: 'IP/EQ/4.2.1', title: 'Rating', status: 'MANUAL_REVIEW', kind: 'check',
+                  clause: 'Investment Policy 8.6 vi (p.40)', clause_text: null, comparator: 'rating_at_least',
+                  threshold: 'BBB-', actual: null, reasons: [] }],
+      }
     if (path === '/cases/tonbo/what-if') return whatIf
     throw new Error(`unexpected ${path}`)
   })

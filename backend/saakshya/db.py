@@ -61,3 +61,17 @@ def init_db(engine: Engine) -> None:
     from saakshya import models  # noqa: F401  (register tables on Base.metadata)
 
     Base.metadata.create_all(engine)
+    _ensure_audit_triggers(engine)
+
+
+def _ensure_audit_triggers(engine: Engine) -> None:
+    """Databases created before audit_events became append-only get the same guards."""
+    if engine.dialect.name != "sqlite":
+        return
+    with engine.begin() as conn:
+        for op in ("UPDATE", "DELETE"):
+            conn.exec_driver_sql(
+                f"CREATE TRIGGER IF NOT EXISTS audit_events_no_{op.lower()} "
+                f"BEFORE {op} ON audit_events "
+                "BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END"
+            )

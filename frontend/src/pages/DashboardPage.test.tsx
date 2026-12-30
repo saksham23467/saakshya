@@ -1,8 +1,8 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ApiError, apiFetch } from '@/lib/api'
 import type { CaseSummary, ExceptionItem, PolicyReport, Scorecard } from '@/lib/types'
-import { renderCaseTab } from '@/test/render'
+import { TONBO, renderCaseTab } from '@/test/render'
 import { DashboardPage } from './DashboardPage'
 
 vi.mock('@/lib/api', async (orig) => ({
@@ -135,5 +135,41 @@ describe('DashboardPage', () => {
     renderCaseTab(<DashboardPage />)
     expect(await screen.findByText('No evaluation scorecard has been produced yet.')).toBeInTheDocument()
     expect(screen.getByText('No exceptions in the latest analysis.')).toBeInTheDocument()
+  })
+})
+
+describe('DashboardPage scorecard visibility', () => {
+  const cases = ['tonbo', 'lgelectronics', 'tatacapital']
+
+  beforeEach(() => {
+    mocked.mockReset()
+    mocked.mockImplementation(async (path: string) => {
+      for (const slug of cases) {
+        if (path === `/cases/${slug}/summary`) return { ...summary, slug }
+        if (path === `/cases/${slug}/policy`) return policy
+        if (path === `/cases/${slug}/exceptions`) return []
+      }
+      if (path === '/eval/scorecard')
+        return { ...card, cases: Object.fromEntries(cases.map((slug) => [slug, card.cases.tonbo])) }
+      throw new Error(`unexpected ${path}`)
+    })
+  })
+
+  it.each(['lgelectronics', 'tatacapital'])('hides the scorecard and its proof tiles for %s', async (slug) => {
+    renderCaseTab(<DashboardPage />, 'reviewer', { ...TONBO, slug })
+    expect(await screen.findByRole('region', { name: 'Pipeline' })).toBeInTheDocument()
+    expect(await screen.findByText('No exceptions in the latest analysis.')).toBeInTheDocument()
+    await waitFor(() => expect(mocked.mock.calls.some(([path]) => path === `/cases/${slug}/summary`)).toBe(true))
+    expect(screen.queryByText(/Evaluation scorecard/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Proof' })).not.toBeInTheDocument()
+    expect(screen.queryByText('117/148 (79.1%)')).not.toBeInTheDocument()
+    expect(mocked.mock.calls.some(([path]) => path === '/eval/scorecard')).toBe(false)
+  })
+
+  it('keeps the scorecard and its proof tiles for tonbo', async () => {
+    renderCaseTab(<DashboardPage />, 'reviewer', TONBO)
+    expect(await screen.findByText('Evaluation scorecard, Tonbo')).toBeInTheDocument()
+    const proof = await screen.findByRole('region', { name: 'Proof' })
+    expect(within(proof).getByText('117/148 (79.1%)')).toBeInTheDocument()
   })
 })

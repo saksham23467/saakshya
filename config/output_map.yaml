@@ -321,12 +321,12 @@ note_sections:
   - name: "Memorandum"
     verified_facts: ["special:memo"]
   - name: "Executive Summary"
-    verified_facts: ["field:issuer.legal_name", "field:issue.issue_type", "field:issue.price_band_upper", "field:issue.total_issue_size_at_upper", "special:exec_table"]
+    verified_facts: ["special:overall_view", "field:issuer.legal_name", "field:issue.issue_type", "field:issue.price_band_upper", "field:issue.total_issue_size_at_upper", "special:exec_table"]
     calculated_facts: ["metric:market_cap_at_upper", "metric:pe_at_upper", "metric:policy_conclusion"]
     narrative_topics: ["issuer in one paragraph", "issue terms", "key financial headline", "policy status"]
     source_sections: ["introduction", "the_offer"]
   - name: "Company & Industry Profile"
-    verified_facts: ["field:issuer.legal_name", "field:issuer.cin", "field:issuer.incorporation_date", "field:issuer.registered_office", "field:issuer.promoters", "field:issuer.industry", "field:issuer.business_description", "field:issuer.employee_count", "field:issuer.promoter_group_holding_pre_issue", "field:issuer.promoter_group_holding_post_issue"]
+    verified_facts: ["field:issuer.legal_name", "field:issuer.cin", "field:issuer.incorporation_date", "field:issuer.registered_office", "field:issuer.promoters", "field:issuer.industry", "field:issuer.business_description", "field:issuer.employee_count", "field:issuer.promoter_group_holding_pre_issue", "field:issuer.promoter_group_holding_post_issue", "special:board_of_directors", "special:business_segments", "special:business_highlights"]
     calculated_facts: []
     narrative_topics: ["business model and products", "industry overview and market size", "promoters and management", "competitive position"]
     source_sections: ["our_business", "industry_overview", "history_and_corporate_structure", "our_promoters", "our_management"]
@@ -336,7 +336,7 @@ note_sections:
     narrative_topics: ["competitive strengths from the RHP", "financial strengths", "strengths of the issue structure"]
     source_sections: ["our_business"]
   - name: "Issue Details"
-    verified_facts: ["field:issue.issue_type", "field:issue.price_band_lower", "field:issue.price_band_upper", "field:issue.face_value", "field:issue.bid_lot", "field:issue.total_issue_shares", "field:issue.total_issue_size_at_upper", "field:issue.fresh_issue_size", "field:issue.ofs_size", "field:issue.selling_shareholders", "field:issue.qib_reservation_pct", "field:issue.nii_reservation_pct", "field:issue.retail_reservation_pct", "field:issue.bid_open_date", "field:issue.bid_close_date", "field:issue.anchor_bid_date", "field:issue.allotment_date", "field:issue.listing_date", "field:issue.brlms", "field:issue.registrar", "field:issue.pre_issue_share_capital", "field:issue.post_issue_share_capital", "field:objects.total_proceeds_utilisation", "field:objects.debt_repayment_amount", "field:objects.capex_amount", "field:objects.working_capital_amount", "field:objects.general_corporate_purposes", "field:objects.issue_expenses"]
+    verified_facts: ["field:issue.issue_type", "field:issue.price_band_lower", "field:issue.price_band_upper", "field:issue.face_value", "field:issue.bid_lot", "field:issue.total_issue_shares", "field:issue.total_issue_size_at_upper", "field:issue.fresh_issue_size", "field:issue.ofs_size", "field:issue.selling_shareholders", "field:issue.qib_reservation_pct", "field:issue.nii_reservation_pct", "field:issue.retail_reservation_pct", "field:issue.bid_open_date", "field:issue.bid_close_date", "field:issue.anchor_bid_date", "field:issue.allotment_date", "field:issue.listing_date", "field:issue.brlms", "field:issue.registrar", "field:issue.pre_issue_share_capital", "field:issue.post_issue_share_capital", "field:objects.total_proceeds_utilisation", "field:objects.debt_repayment_amount", "field:objects.capex_amount", "field:objects.working_capital_amount", "field:objects.general_corporate_purposes", "field:objects.issue_expenses", "special:issue_split", "special:ownership"]
     calculated_facts: []
     narrative_topics: ["objects of the offer", "offer structure"]
     source_sections: ["the_offer", "objects_of_the_offer", "capital_structure", "offer_structure"]
@@ -347,11 +347,11 @@ note_sections:
     source_sections: ["restated_financial_information", "mdna", "other_financial_information"]
   - name: "Valuation"
     verified_facts: ["field:valuation.industry_pe_highest", "field:valuation.industry_pe_lowest", "field:valuation.industry_pe_average", "field:valuation.issuer_pe_basic_at_upper_band", "field:valuation.issuer_pe_diluted_at_upper_band", "field:valuation.price_to_nav", "field:valuation.peer_names", "field:valuation.pre_ipo_placements"]
-    calculated_facts: ["metric:market_cap_at_upper", "metric:pe_at_upper", "metric:pb_at_upper", "metric:ev_ebitda_at_upper", "metric:mcap_to_sales_at_upper"]
+    calculated_facts: ["metric:market_cap_at_upper", "metric:pe_at_upper", "metric:pb_at_upper", "metric:ev_ebitda_at_upper", "metric:mcap_to_sales_at_upper", "special:peer_implied_price"]
     narrative_topics: ["valuation versus listed peers", "basis for offer price"]
     source_sections: ["basis_for_offer_price"]
   - name: "Anchor Assessment"
-    verified_facts: ["special:anchor_quality", "field:anchor.anchor_portion_shares", "field:anchor.anchor_price", "field:anchor.anchor_amount", "field:anchor.anchor_investor_count", "field:anchor.anchor_mf_share", "field:anchor.anchor_mf_count", "field:anchor.anchor_mf_scheme_count", "field:anchor.lock_in_50pct_date", "field:anchor.lock_in_remaining_date"]
+    verified_facts: ["special:anchor_quality", "field:anchor.anchor_portion_shares", "field:anchor.anchor_price", "field:anchor.anchor_amount", "field:anchor.anchor_investor_count", "field:anchor.anchor_mf_share", "field:anchor.anchor_mf_count", "field:anchor.anchor_mf_scheme_count", "field:anchor.lock_in_50pct_date", "field:anchor.lock_in_remaining_date", "special:anchor_breakdown"]
     calculated_facts: ["metric:anchor_pct_of_issue", "metric:anchor_value", "metric:anchor_top5_share"]
     narrative_topics: ["quality of anchor book"]
     source_sections: []
@@ -360,7 +360,7 @@ note_sections:
   - name: "Current Exposure Summary"
     verified_facts: ["special:exposure_summary"]
   - name: "Proposal"
-    calculated_facts: ["metric:qib_portion_at_upper", "metric:anchor_value", "metric:issue_size_at_upper", "metric:full_book_at_upper", "metric:max_permissible_bid", "metric:application_amount", "metric:application_shares", "metric:expected_allotment_amount", "metric:expected_allotment_shares", "metric:listing_premium_pct", "metric:expected_listing_price", "metric:stop_loss_per_share", "special:proposal_wording"]
+    calculated_facts: ["metric:qib_portion_at_upper", "metric:anchor_value", "metric:issue_size_at_upper", "metric:full_book_at_upper", "metric:max_permissible_bid", "metric:application_amount", "metric:application_shares", "metric:expected_allotment_amount", "metric:expected_allotment_shares", "metric:listing_premium_pct", "metric:expected_listing_price", "metric:stop_loss_per_share", "special:allotment_scenarios", "special:proposal_wording"]
     verified_facts: ["field:issue.allotment_date", "field:issue.listing_date"]
   - name: "Compliance Status"
     verified_facts: ["rule:IP/EQ/4.2.1", "rule:IP/EQ/4.2.2", "rule:IP/EQ/4.2.3", "rule:IP/EQ/4.2.4", "rule:IP/EQ/4.2.5", "rule:IP/EQ/4.3.1", "rule:IP/EQ/4.5.1", "rule:IP/EQ/6.1.2", "rule:IP/EQ/6.1.3", "rule:IP/EQ/6.1.4", "rule:IP/EQ/5.1.1", "field:rating.rating", "field:rating.rating_agency", "field:rating.rating_outlook", "field:rating.rating_date"]

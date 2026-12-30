@@ -107,6 +107,7 @@ class WorkingModel:
     sheets: list[SheetModel]
     periods: list[str]  # column order, oldest first
     synthetic: bool
+    _v2_args: dict | None = None
 
     def sheet(self, name: str) -> SheetModel:
         return next(s for s in self.sheets if s.name == name)
@@ -122,6 +123,7 @@ class Lookups:
     cme_file: str | None = None  # file name of the CME workbook
     override_actors: Mapping[int, str] = field(default_factory=dict)  # override id -> actor
     rhp_id: int | None = None  # the case's RHP document (narrative "RHP p.N" citations)
+    extras: object | None = None  # WorkingExtras for the 14-sheet v2 workbook
 
 
 def load_lookups(session, analysis: LoadedAnalysis) -> Lookups:
@@ -152,10 +154,13 @@ def load_lookups(session, analysis: LoadedAnalysis) -> Lookups:
         if oids else {}
     )  # fmt: skip
     rhp = next((d.id for d in docs if d.doc_type.value == "rhp"), None)
-    return Lookups(
+    lk = Lookups(
         case_doc_labels(docs), {d.id: d.file_name for d in docs}, ext, cme,
         override_actors=actors, rhp_id=rhp,
     )  # fmt: skip
+    from saakshya.render.working_extras import load_working_extras
+    lk.extras = load_working_extras(session, analysis.run.case_id, analysis, lookups=lk)
+    return lk
 
 
 def _cap(quote: str, n: int = 200) -> str:
@@ -793,16 +798,37 @@ def build_working(
     lookups: Lookups | None = None,
     masked: bool = False,
     profile: str = "mainboard",
+    extras: object | None = None,
+    v2: bool | None = None,
 ) -> WorkingModel:
     """Lay the Working out. `periods` is newest first (as `case_periods`); columns run oldest to
     newest. `rules` (the policy rule set) lets rule rows be live IF formulas; `lookups` names the
     documents and extractors behind each fact (see `load_lookups`). `masked` builds the
     internal-tier Working from a masked analysis (`access.mask_analysis`): CME, bid and
     threshold inputs show `MASKED_TEXT` and hold no number, so no threshold cell exists."""
-    return _Builder(
-        analysis, output_map, metric_specs, periods, rules, lookups or Lookups(), synthetic,
+    lk = lookups or Lookups()
+    model = _Builder(
+        analysis, output_map, metric_specs, periods, rules, lk, synthetic,
         masked, profile,
     ).build()
+    ex = extras if extras is not None else lk.extras
+    use_v2 = v2 if v2 is not None else (ex is not None)
+    if use_v2:
+        ordered_periods = list(reversed(periods)) if periods else []
+        spec_map = {s.id: s for s in metric_specs} if isinstance(metric_specs, list) else dict(metric_specs)
+        model._v2_args = {
+            "analysis": analysis,
+            "omap": output_map,
+            "specs": spec_map,
+            "periods": ordered_periods,
+            "synthetic": synthetic,
+            "rules": rules,
+            "lookups": lk,
+            "extras": ex,
+            "masked": masked,
+            "profile": profile,
+        }
+    return model
 
 
 # ---- writing ----------------------------------------------------------------------------------
@@ -814,6 +840,9 @@ def _fill(hex_: str) -> PatternFill:
 
 def write_working(model: WorkingModel, path: Path | str) -> dict[str, Expected]:
     """Write the workbook; return the expected value of every formula cell ("Sheet!C5")."""
+    if model._v2_args is not None:
+        from saakshya.render.working_v2_audit import write_working_v2
+        return write_working_v2(path=path, **model._v2_args)
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
     expected: dict[str, Expected] = {}

@@ -48,7 +48,10 @@ NOTE_SECTIONS = [
 ]
 SPECIAL_BLOCKS = {
     "memo", "exec_table", "limits_table", "exposure_summary", "proposal_wording", "deviation",
-    "anchor_quality",
+    "anchor_quality", "peer_comparison",
+    "board_of_directors", "business_segments", "business_highlights",
+    "overall_view", "issue_split", "ownership", "peer_implied_price", "allotment_scenarios",
+    "anchor_breakdown",
 }
 _PERIOD_RE = re.compile(r"^(FY\d{4}|Q[1-4]FY\d{4})$")
 _METRIC_RE = re.compile(r"^[a-z][a-z0-9_]*$")

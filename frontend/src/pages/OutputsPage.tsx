@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { DiffTable } from '@/components/DiffTable'
+import { ReviewVersionsPanel } from '@/components/ReviewVersionsPanel'
 import { FileDownload } from '@/components/FileDownload'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -20,6 +21,7 @@ const PROVIDER_WORDS: Record<string, string> = {
   replay: 'Recorded model answers',
   ollama: 'Local model',
   gemini: 'Gemini',
+  openai: 'OpenAI (GPT-5.5)',
   none: 'No model (facts only)',
 }
 
@@ -247,6 +249,7 @@ export function OutputsPage() {
         </div>
       </div>
       {latest && <Workflow key={`wf-${latest.version}`} latest={latest} />}
+      <ReviewVersionsPanel />
       {can('run') && (
         <div className="rounded-lg bg-white p-5 shadow-card">
           <Regenerate latestBid={latest !== null} />

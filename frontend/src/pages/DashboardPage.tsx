@@ -19,6 +19,9 @@ const STEPS: Array<[keyof CaseSummary['pipeline'], string]> = [
 /** The scorecard rows shown as proof tiles, in this order (ids from backend eval/checks.py). */
 const PROOF_IDS = ['gate_calibration', 'recalc', 'traceability', 'extraction'] as const
 
+/** Cases whose evaluation scorecard and proof tiles are not shown in the UI. */
+const SCORECARD_HIDDEN = new Set(['lgelectronics', 'tatacapital'])
+
 const VERDICT_TONE: Record<string, string> = {
   CLEAR: 'text-jade',
   BREACH: 'text-vermilion',
@@ -192,7 +195,7 @@ export function DashboardPage() {
   return (
     <div className="mx-auto grid max-w-7xl gap-5 p-6">
       <VerdictBand slug={slug} />
-      <ProofTiles slug={slug} />
+      {!SCORECARD_HIDDEN.has(slug) && <ProofTiles slug={slug} />}
       <section aria-label="Pipeline" className="rounded-lg bg-white px-5 py-4 shadow-card">
         <h3 className="text-[0.9rem] text-ink">Processing</h3>
         <ol className="mt-3 grid gap-2 text-[13px] sm:grid-cols-3">
@@ -216,7 +219,7 @@ export function DashboardPage() {
         <Counts title="Metrics by status" counts={s.metrics} />
         <Counts title="Documents by parse status" counts={s.documents} />
       </div>
-      <div className="grid items-start gap-5 xl:grid-cols-2">
+      <div className={`grid items-start gap-5 ${SCORECARD_HIDDEN.has(slug) ? '' : 'xl:grid-cols-2'}`}>
         <SectionCard
           title="Exceptions"
           action={
@@ -231,9 +234,11 @@ export function DashboardPage() {
           </p>
           <ExceptionList />
         </SectionCard>
-        <SectionCard title={`Evaluation scorecard, ${humanise(slug)}`}>
-          <ScorecardPanel />
-        </SectionCard>
+        {!SCORECARD_HIDDEN.has(slug) && (
+          <SectionCard title={`Evaluation scorecard, ${humanise(slug)}`}>
+            <ScorecardPanel />
+          </SectionCard>
+        )}
       </div>
       <p className="text-xs text-slate">
         Figures are shown exactly as the calculation engine produced them; nothing is recalculated on screen.

@@ -1,11 +1,11 @@
-import { ChevronDown, ChevronRight, ShieldCheck } from 'lucide-react'
+import { ChevronDown, ChevronRight, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { FileDownload } from '@/components/FileDownload'
 import { Button } from '@/components/ui/button'
 import { useCase } from '@/lib/caseContext'
 import { istDateTime } from '@/lib/format'
-import { latestVersion, useAudit, useAuditVerify, useOutputs } from '@/lib/queries'
-import type { AuditEvent } from '@/lib/types'
+import { latestVersion, useAudit, useAuditVerify, useOutputs, useTamperTest } from '@/lib/queries'
+import type { AuditEvent, AuditVerify, ChainBreak } from '@/lib/types'
 
 const PAGE = 50
 
@@ -63,6 +63,118 @@ function EventRow({ e }: { e: AuditEvent }) {
   )
 }
 
+
+function idRange(ids: number[]): string {
+  if (ids.length === 0) return ''
+  return ids.length === 1 ? `#${ids[0]}` : `#${ids[0]}–#${ids[ids.length - 1]}`
+}
+
+const BREAK_WORDS: Record<ChainBreak['kind'], string> = {
+  missing_predecessor: 'events before it were removed',
+  altered: 'its content was altered',
+  unlinked: 'its link and its content are both wrong',
+}
+
+function BreakList({ breaks }: { breaks: ChainBreak[] }) {
+  if (breaks.length === 0) return null
+  return (
+    <ul className="grid gap-1 text-left text-xs" aria-label="Chain breaks">
+      {breaks.map((b) => (
+        <li key={b.event_id} className="rounded-md bg-mist/70 px-2 py-1 text-ink">
+          Event #{b.event_id} <span className="font-mono">{b.action}</span>: {BREAK_WORDS[b.kind]}
+          {b.missing_ids.length > 0 && <> (missing {idRange(b.missing_ids)})</>}
+          {b.kind !== 'missing_predecessor' ? (
+            <span className="ml-1 text-vermilion">· tampering: an altered event is never excused</span>
+          ) : b.covered_by !== null ? (
+            <span className="ml-1 text-jade">· documented by re-anchor #{b.covered_by}</span>
+          ) : (
+            <span className="ml-1 text-vermilion">· not documented</span>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function VerifyResult({ v }: { v: AuditVerify }) {
+  const reanchored = v.ok && v.status === 'reanchored'
+  const tone = !v.ok ? 'bg-vermilion' : reanchored ? 'bg-amber' : 'bg-jade'
+  return (
+    <div className="grid justify-items-end gap-2">
+      <p
+        role="status"
+        className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 font-heading text-[1.05rem] text-white shadow-card ${tone}`}
+      >
+        {v.ok
+          ? reanchored
+            ? `Chain OK (re-anchored) — ${v.checked} events checked`
+            : `Chain OK — ${v.checked} events checked`
+          : `Broken at event #${v.first_bad_event_id}`}
+      </p>
+      {v.head_hash && (
+        <p className="break-all font-mono text-[10px] text-slate">
+          {v.total ?? v.checked} events in the global chain · head {v.head_hash}
+        </p>
+      )}
+      {v.breaks && v.breaks.length > 0 && <BreakList breaks={v.breaks} />}
+      {v.reanchors && v.reanchors.length > 0 && (
+        <ul className="grid gap-1 text-left text-xs text-slate" aria-label="Re-anchors">
+          {v.reanchors.map((r) => (
+            <li key={r.event_id}>
+              Re-anchor #{r.event_id} by {r.actor}: covers event(s) {r.covers.map((c) => `#${c}`).join(', ')}
+              {!r.valid && <span className="text-vermilion"> · invalid: {r.problem}</span>}
+              {r.reason && <> · “{r.reason}”</>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function TamperPanel() {
+  const { slug } = useCase()
+  const tamper = useTamperTest(slug)
+  const t = tamper.data
+  return (
+    <section aria-label="Tamper test" className="rounded-xl bg-white p-5 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="font-heading text-[1.1rem] text-ink">Tamper test</h3>
+          <p className="text-sm text-slate">
+            Copies the database to a scratch file, edits one event’s reason there, and verifies the
+            copy. The real audit log is only read.
+          </p>
+        </div>
+        <Button type="button" variant="outline" onClick={() => tamper.mutate()} disabled={tamper.isPending}>
+          <ShieldAlert aria-hidden="true" />
+          {tamper.isPending ? 'Testing…' : 'Tamper test'}
+        </Button>
+      </div>
+      {tamper.isError && (
+        <p role="alert" className="mt-2 text-sm text-vermilion">
+          {(tamper.error as Error).message}
+        </p>
+      )}
+      {t && (
+        <div className="mt-3 grid gap-2 text-sm" data-testid="tamper-result">
+          <p className={t.tamper_found_at_event_id === t.target_event_id ? 'text-jade' : 'text-vermilion'}>
+            Edited event #{t.target_event_id} in the scratch copy (reason{' '}
+            {t.edit.before === null ? 'empty' : `“${t.edit.before}”`} → “{t.edit.after}”).{' '}
+            {t.tamper_found_at_event_id !== null
+              ? `Detected at event #${t.tamper_found_at_event_id}.`
+              : 'Not detected.'}
+          </p>
+          <BreakList breaks={t.scratch_after.breaks ?? []} />
+          <p className="text-xs text-slate">
+            Real audit log {t.live_unchanged ? 'unchanged' : 'CHANGED'} · scratch copy deleted after the test.
+          </p>
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function AuditPage() {
   const { slug } = useCase()
   const [offset, setOffset] = useState(0)
@@ -85,20 +197,9 @@ export function AuditPage() {
         <div className="grid justify-items-end gap-2">
           <Button type="button" onClick={() => verify.mutate()} disabled={verify.isPending}>
             <ShieldCheck aria-hidden="true" />
-            Verify integrity
+            Verify chain
           </Button>
-          {verify.data && (
-            <p
-              role="status"
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 font-heading text-[1.05rem] text-white shadow-card ${
-                verify.data.ok ? 'bg-jade' : 'bg-vermilion'
-              }`}
-            >
-              {verify.data.ok
-                ? `Chain OK — ${verify.data.checked} events checked`
-                : `Broken at event #${verify.data.first_bad_event_id}`}
-            </p>
-          )}
+          {verify.data && <VerifyResult v={verify.data} />}
           {verify.isError && (
             <p role="alert" className="text-sm text-vermilion">
               {(verify.error as Error).message}
@@ -106,6 +207,7 @@ export function AuditPage() {
           )}
         </div>
       </div>
+      <TamperPanel />
       {latest && exports.length > 0 && (
         <div className="flex items-center gap-2 text-sm">
           <span className="text-slate">Exports of v{latest.version}:</span>

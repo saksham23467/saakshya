@@ -1,5 +1,8 @@
 # Saakshya: workspace redesign and "New IPO" page (design)
 
+> Historical design document. For the features now live, see [current features](../../current-features.md). The answer keys are AI-prepared and not human-verified.
+
+
 Date: 2026-12-17. Status: proposed, awaiting the user's approval.
 
 ## Intent

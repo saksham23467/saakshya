@@ -44,3 +44,10 @@ also needs to know that the log itself was not edited after the fact.
 - **Application-level "please don't update"**: one bug and history is gone; triggers refuse.
 - **External ledger or blockchain**: needless infrastructure for a single-node prototype;
   a hash chain gives the same tamper-evidence.
+
+## Update (29 December 2026)
+
+A missing-predecessor break can be documented by appending an `audit.chain_reanchored` event
+with an approver's reason. Existing events are never rewritten, and re-anchoring is refused if an
+event was altered. **Verify chain** checks the chain, and **Tamper test** demonstrates detection
+on a temporary copy of the database. See [current features](../current-features.md#audit-chain).
